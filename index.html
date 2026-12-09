@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#05061a" />
+  <title>Birthday Universe</title>
+  <meta name="description" content="A cinematic journey through a magical birthday universe." />
+
+  <!-- Fonts: Cinzel (titles) and Inter (text). Both are free (SIL Open Font Licence). -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <!-- Our own styles -->
+  <link rel="stylesheet" href="css/base.css" />
+
+  <!-- Three.js (free, MIT licence), loaded from the jsDelivr CDN with a fixed version -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <!-- Loading screen. main.js hides it when the universe is ready. -->
+  <div id="loader" role="status" aria-live="polite">
+    <div class="loader-inner">
+      <p class="loader-eyebrow">A birthday journey</p>
+      <h1 class="loader-title">Birthday Universe</h1>
+      <div class="loader-bar"><span id="loader-fill"></span></div>
+      <p id="loader-status">Opening the universe…</p>
+    </div>
+  </div>
+
+  <!-- The 3D world is drawn here -->
+  <canvas id="universe" aria-hidden="true"></canvas>
+
+  <!-- Soft dark edges for a cinematic look -->
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- Small top bar with scroll progress -->
+  <header class="hud">
+    <span class="hud-brand">Birthday Universe</span>
+    <span class="hud-chapter" id="hud-chapter">I · The Universe Awakens</span>
+    <div class="hud-progress"><span id="hud-progress-fill"></span></div>
+  </header>
+
+  <!-- The scrolling journey: 9 areas of ONE connected universe.
+       The camera flies forward as you scroll. These sections only hold the words. -->
+  <main id="journey">
+
+    <section class="chapter" data-index="0" data-title="I · The Universe Awakens">
+      <div class="chapter-text">
+        <p class="eyebrow">Chapter I</p>
+        <h2>The Universe Awakens</h2>
+        <p>Somewhere beyond the stars, a light begins to glow. Scroll slowly, and follow it.</p>
+      </div>
+      <div class="scroll-hint" aria-hidden="true"><span></span>Scroll</div>
+    </section>
+
+    <section class="chapter" data-index="1" data-title="II · Gojo's Entrance">
+      <div class="chapter-text right">
+        <p class="eyebrow">Chapter II</p>
+        <h2>Gojo's Entrance</h2>
+        <p>Someone has been waiting in the clouds.</p>
+      </div>
+    </section>
+
+    <section class="chapter" data-index="2" data-title="III · Floating Discoveries">
+      <div class="chapter-text">
+        <p class="eyebrow">Chapter III</p>
+        <h2>Floating Discoveries</h2>
+        <p>Books, clocks and gifts drift between the islands. Some of them are hiding something.</p>
+      </div>
+    </section>
+
+    <section class="chapter" data-index="3" data-title="IV · Structures in the Sky">
+      <div class="chapter-text right">
+        <p class="eyebrow">Chapter IV</p>
+        <h2>Structures in the Sky</h2>
+        <p>Far castles, glowing towers and waterfalls that fall into nothing.</p>
+      </div>
+    </section>
+
+    <section class="chapter" data-index="4" data-title="V · Memories">
+      <div class="chapter-text">
+        <p class="eyebrow">Chapter V</p>
+        <h2>Memories</h2>
+        <p>Little moments, floating in the light.</p>
+      </div>
+    </section>
+
+    <section class="chapter" data-index="5" data-title="VI · Play">
+      <div class="chapter-text right">
+        <p class="eyebrow">Chapter VI</p>
+        <h2>Play</h2>
+        <p>Stars to find, crystals to catch, and a gift that wants to be opened.</p>
+      </div>
+    </section>
+
+    <section class="chapter" data-index="6" data-title="VII · Wishes">
+      <div class="chapter-text">
+        <p class="eyebrow">Chapter VII</p>
+        <h2>Wishes</h2>
+        <p>Words written for you, carried across the universe.</p>
+      </div>
+    </section>
+
+    <section class="chapter" data-index="7" data-title="VIII · The Gift Chamber">
+      <div class="chapter-text right">
+        <p class="eyebrow">Chapter VIII</p>
+        <h2>The Gift Chamber</h2>
+        <p>Beyond the portal, the gifts float in silence.</p>
+      </div>
+    </section>
+
+    <section class="chapter" data-index="8" data-title="IX · The Grand Finale">
+      <div class="chapter-text center">
+        <p class="eyebrow">Chapter IX</p>
+        <h2 class="finale-title">Happy Birthday</h2>
+        <p>The whole universe is shining for you.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <noscript>
+    <p class="noscript">This website needs JavaScript to show the 3D universe. Please turn JavaScript on.</p>
+  </noscript>
+
+  <!-- Shows a clear message on screen if something goes wrong (helps beginners).
+       The "true" makes it also catch missing-file errors. -->
+  <script>
+    (function () {
+      function show(msg) {
+        var el = document.getElementById('loader-status');
+        if (el) {
+          el.textContent = msg;
+          el.style.color = '#ff6b81';
+        }
+      }
+      window.addEventListener('error', function (e) {
+        var where = e.target && (e.target.src || e.target.href);
+        if (where) { show('File problem: could not load ' + where.split('/').slice(-2).join('/')); }
+        else { show('Problem: ' + (e.message || 'unknown error')); }
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        show('Problem: ' + (e.reason && e.reason.message ? e.reason.message : e.reason));
+      });
+      setTimeout(function () {
+        var l = document.getElementById('loader');
+        if (l && !l.classList.contains('done')) {
+          var el = document.getElementById('loader-status');
+          if (el && el.style.color === '') {
+            el.textContent = 'Still loading… If this stays here, a file may be missing, or the connection is slow.';
+          }
+        }
+      }, 12000);
+    })();
+  </script>
+
+  <!-- Our main program -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
