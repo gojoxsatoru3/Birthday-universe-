@@ -52,7 +52,13 @@ export function createUniverse({
   const cylinderGeometry = new THREE.CylinderGeometry(1, 1, 1, 12);
   const torusGeometry = new THREE.TorusGeometry(1, 0.055, 8, 48);
 
-  function addMesh(geometry, material, position, scale, rotation = [0, 0, 0]) {
+function addMesh(
+  geometry,
+  material,
+  position,
+  scale = [1, 1, 1],
+  rotation = [0, 0, 0]
+) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(...position);
     mesh.scale.set(...scale);
