@@ -1,259 +1,279 @@
-/* =========================================================
-   BIRTHDAY UNIVERSE — js/universe.js
-   One connected space-fantasy environment.
-   Built with Three.js geometry — no external 3D assets.
-   ========================================================= */
 
 import * as THREE from 'three';
 
-export async function createUniverse({
+export function createUniverse({
   scene,
   camera,
   renderer,
   quality,
-  onStep = () => {},
+  onStep = () => {}
 }) {
   const world = new THREE.Group();
   scene.add(world);
 
-  const decorative = [];
-  const animated = [];
-  const rotating = [];
+  const clockObjects = [];
+  const animatedObjects = [];
+  const disposable = [];
 
-  const density = quality.density || 0.7;
-  const reducedMotion = quality.reduceMotion;
+  const materials = {
+    deep: new THREE.MeshStandardMaterial({
+      color: 0x10152e, roughness: 0.8, metalness: 0.2
+    }),
+    stone: new THREE.MeshStandardMaterial({
+      color: 0x343c62, roughness: 0.85
+    }),
+    pale: new THREE.MeshStandardMaterial({
+      color: 0x9ba9c9, roughness: 0.65
+    }),
+    gold: new THREE.MeshStandardMaterial({
+      color: 0xd9b875, metalness: 0.65, roughness: 0.35
+    }),
+    blue: new THREE.MeshStandardMaterial({
+      color: 0x4b9dff, emissive: 0x1254c7,
+      emissiveIntensity: 1.8, roughness: 0.3
+    }),
+    red: new THREE.MeshStandardMaterial({
+      color: 0xff526d, emissive: 0x9e102d,
+      emissiveIntensity: 1.5
+    }),
+    water: new THREE.MeshStandardMaterial({
+      color: 0x39c9ee, emissive: 0x087bba,
+      emissiveIntensity: 1.5, transparent: true,
+      opacity: 0.78, roughness: 0.2
+    }),
+    cloud: new THREE.MeshStandardMaterial({
+      color: 0xb9c9ed, transparent: true,
+      opacity: 0.22, roughness: 1
+    })
+  };
 
-  const random = (min, max) => min + Math.random() * (max - min);
+  const sphereGeometry = new THREE.SphereGeometry(1, 20, 14);
+  const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const cylinderGeometry = new THREE.CylinderGeometry(1, 1, 1, 12);
+  const torusGeometry = new THREE.TorusGeometry(1, 0.055, 8, 48);
 
-  const material = (color, options = {}) =>
-    new THREE.MeshStandardMaterial({
-      color,
-      roughness: 0.65,
-      metalness: 0.15,
-      ...options,
-    });
-
-  const purple = material(0x6650b8);
-  const darkPurple = material(0x211a4d);
-  const blue = material(0x3266b5);
-  const cyan = material(0x65dfff, {
-    emissive: 0x126080,
-    emissiveIntensity: 1.4,
-  });
-  const gold = material(0xffd58a, {
-    metalness: 0.65,
-    roughness: 0.3,
-    emissive: 0x56320b,
-    emissiveIntensity: 0.4,
-  });
-
-  // Background and lighting
-  scene.background = new THREE.Color(0x05061a);
-  scene.fog = new THREE.FogExp2(0x08091f, 0.00075);
-
-  scene.add(new THREE.AmbientLight(0x8793d9, 1.15));
-
-  const moonLight = new THREE.DirectionalLight(0xc5d3ff, 2.1);
-  moonLight.position.set(-30, 70, 80);
-  scene.add(moonLight);
-
-  const blueLight = new THREE.PointLight(0x347dff, 65, 250);
-  blueLight.position.set(25, 20, -100);
-  scene.add(blueLight);
-
-  const pinkLight = new THREE.PointLight(0x9c45ff, 55, 250);
-  pinkLight.position.set(-35, -10, -400);
-  scene.add(pinkLight);
-
-  // Helpers
-  function addMesh(geometry, mat, position, scale, parent = world) {
-    const mesh = new THREE.Mesh(geometry, mat);
+  function addMesh(geometry, material, position, scale, rotation = [0, 0, 0]) {
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(...position);
     mesh.scale.set(...scale);
-    parent.add(mesh);
-    decorative.push(mesh);
+    mesh.rotation.set(...rotation);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    world.add(mesh);
     return mesh;
   }
 
-  function addGroup(position) {
-    const group = new THREE.Group();
-    group.position.set(...position);
-    world.add(group);
-    animated.push(group);
-    return group;
+  function addGlowRing(x, y, z, radius, material, tilt = 0) {
+    const ring = addMesh(
+      torusGeometry, material,
+      [x, y, z], [radius, radius, radius],
+      [tilt, 0, 0]
+    );
+    return ring;
   }
 
-  function makeCloud(position, size = 1) {
-    const cloud = new THREE.Group();
-    cloud.position.set(...position);
+  function addIsland(x, y, z, size = 1) {
+    // Broad layered island with a tapered rocky underside.
+    addMesh(
+      new THREE.SphereGeometry(1, 24, 16),
+      materials.deep,
+      [x, y, z],
+      [5.2 * size, 1.05 * size, 4.1 * size]
+    );
 
-    const cloudMat = material(0xaaa8d8, {
-      transparent: true,
-      opacity: 0.32,
-      roughness: 1,
+    addMesh(
+      new THREE.CylinderGeometry(0.4, 3.1, 5.5, 9, 1),
+      materials.stone,
+      [x, y - 2.8 * size, z],
+      [1.7 * size, size, 1.4 * size],
+      [0, 0.2, 0.04]
+    );
+
+    addMesh(
+      new THREE.CylinderGeometry(0.3, 1.8, 2.8, 8),
+      materials.deep,
+      [x + 0.7 * size, y - 5.1 * size, z - 0.4 * size],
+      [size, size, size],
+      [0, 0.5, 0]
+    );
+
+    // Floating stone terraces.
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 2 / 5;
+      addMesh(
+        boxGeometry,
+        materials.stone,
+        [
+          x + Math.cos(a) * 3.6 * size,
+          y + 0.3 * size,
+          z + Math.sin(a) * 2.7 * size
+        ],
+        [1.6 * size, 0.35 * size, 1.2 * size],
+        [0, -a, 0.04]
+      );
+    }
+  }
+
+  function addTower(x, y, z, height = 7, width = 1) {
+    addMesh(
+      boxGeometry, materials.stone,
+      [x, y + height / 2, z],
+      [width, height, width]
+    );
+
+    addMesh(
+      new THREE.ConeGeometry(width * 0.9, height * 0.42, 6),
+      materials.deep,
+      [x, y + height + height * 0.2, z]
+    );
+
+    addMesh(
+      boxGeometry, materials.gold,
+      [x, y + height * 0.55, z + width * 0.51],
+      [width * 0.55, height * 0.18, 0.08]
+    );
+  }
+
+  function addCastle(x, y, z, scale = 1) {
+    addMesh(
+      boxGeometry, materials.deep,
+      [x, y + 2.1 * scale, z],
+      [9 * scale, 4.2 * scale, 6 * scale]
+    );
+
+    addMesh(
+      boxGeometry, materials.stone,
+      [x, y + 4.5 * scale, z],
+      [5.5 * scale, 1 * scale, 4.5 * scale]
+    );
+
+    const towers = [
+      [-3.6, 0, -2.2],
+      [3.6, 0, -2.2],
+      [-3.6, 0, 2.2],
+      [3.6, 0, 2.2],
+      [0, 0, -2.4]
+    ];
+
+    for (const [dx, dy, dz] of towers) {
+      addTower(
+        x + dx * scale,
+        y + dy * scale,
+        z + dz * scale,
+        5.5 * scale,
+        1.05 * scale
+      );
+    }
+
+    addMesh(
+      new THREE.ConeGeometry(2.1 * scale, 3.2 * scale, 4),
+      materials.gold,
+      [x, y + 7.1 * scale, z],
+      [1, 1, 1],
+      [0, Math.PI / 4, 0]
+    );
+
+    // Tall luminous windows.
+    for (let i = -2; i <= 2; i++) {
+      addMesh(
+        boxGeometry,
+        materials.blue,
+        [x + i * 1.3 * scale, y + 2.6 * scale, z + 3.04 * scale],
+        [0.24 * scale, 1.05 * scale, 0.07]
+      );
+    }
+  }
+
+  function addWaterfall(x, y, z, height = 8) {
+    const water = addMesh(
+      boxGeometry,
+      materials.water,
+      [x, y - height / 2, z],
+      [0.85, height, 0.3]
+    );
+    animatedObjects.push({
+      object: water,
+      baseY: water.position.y,
+      phase: Math.random() * 6
     });
 
-    for (let i = 0; i < 5; i++) {
-      const puff = new THREE.Mesh(
-        new THREE.SphereGeometry(random(2.5, 4), 10, 8),
-        cloudMat
-      );
-
-      puff.position.set(
-        random(-4, 4),
-        random(-1, 1),
-        random(-2, 2)
-      );
-
-      puff.scale.set(1.5, 0.65, 1);
-      cloud.add(puff);
-    }
-
-    cloud.scale.setScalar(size);
-    world.add(cloud);
-    animated.push(cloud);
-    decorative.push(cloud);
-
-    return cloud;
-  }
-
-  function makeIsland(position, size = 1) {
-    const island = new THREE.Group();
-    island.position.set(...position);
-    island.scale.setScalar(size);
-
-    const top = new THREE.Mesh(
-      new THREE.CylinderGeometry(5, 3.5, 1.5, 8),
-      purple
-    );
-    top.position.y = 0;
-    island.add(top);
-
-    const underside = new THREE.Mesh(
-      new THREE.ConeGeometry(4, 8, 7),
-      darkPurple
-    );
-    underside.position.y = -4;
-    island.add(underside);
-
-    const grass = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.8, 4.8, 0.25, 8),
-      material(0x425d76)
-    );
-    grass.position.y = 0.85;
-    island.add(grass);
-
-    // Small glowing crystals
     for (let i = 0; i < 4; i++) {
-      const crystal = new THREE.Mesh(
-        new THREE.OctahedronGeometry(random(0.5, 1.1)),
-        i % 2 ? cyan : gold
+      addMesh(
+        sphereGeometry,
+        materials.water,
+        [x + (i - 1.5) * 0.28, y - height - i * 0.45, z],
+        [0.25, 0.45, 0.25]
       );
-
-      crystal.position.set(
-        random(-3, 3),
-        random(1.2, 2.2),
-        random(-3, 3)
-      );
-
-      island.add(crystal);
-      rotating.push({
-        object: crystal,
-        speed: random(0.3, 0.8),
-      });
     }
-
-    world.add(island);
-    animated.push(island);
-    decorative.push(island);
-
-    return island;
   }
 
-  function makePlanet(position, radius, color) {
-    const group = new THREE.Group();
-    group.position.set(...position);
+  function addCloudBank(x, y, z, scale = 1) {
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4;
+      const radius = 1.5 + (i % 3) * 0.65;
+      addMesh(
+        sphereGeometry,
+        materials.cloud,
+        [
+          x + Math.cos(a) * radius * scale,
+          y + Math.sin(a * 1.7) * 0.5 * scale,
+          z + Math.sin(a) * radius * scale
+        ],
+        [
+          (1.5 + (i % 3) * 0.35) * scale,
+          (0.8 + (i % 2) * 0.25) * scale,
+          1.3 * scale
+        ]
+      );
+    }
+  }
 
-    const planet = new THREE.Mesh(
-      new THREE.SphereGeometry(radius, 24, 20),
-      material(color, {
+  function addPortal(x, y, z, radius = 5) {
+    addGlowRing(x, y, z, radius, materials.blue, Math.PI / 2);
+    addGlowRing(x, y, z, radius * 0.82, materials.gold, Math.PI / 2);
+
+    addMesh(
+      new THREE.CircleGeometry(radius * 0.78, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0x142b70,
+        transparent: true,
+        opacity: 0.6,
+        side: THREE.DoubleSide
+      }),
+      [x, y, z],
+      [1, 1, 1],
+      [0, 0, 0]
+    );
+  }
+
+  function addPlanet(x, y, z, radius, color) {
+    const planet = addMesh(
+      sphereGeometry,
+      new THREE.MeshStandardMaterial({
+        color,
         roughness: 0.9,
-        emissive: color,
-        emissiveIntensity: 0.08,
-      })
+        metalness: 0.05
+      }),
+      [x, y, z],
+      [radius, radius, radius]
     );
 
-    group.add(planet);
-
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(radius * 1.55, radius * 0.035, 8, 64),
-      gold
-    );
-
-    ring.rotation.x = Math.PI * 0.35;
-    group.add(ring);
-
-    world.add(group);
-    rotating.push({ object: group, speed: 0.08 });
-    decorative.push(group);
-
-    return group;
+    addGlowRing(x, y, z, radius * 1.5, materials.gold, 0.4);
+    clockObjects.push({
+      object: planet,
+      speed: 0.035,
+      baseRotation: planet.rotation.y
+    });
   }
 
-  function makeCrystal(position, size = 1) {
-    const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(size, 0),
-      cyan
-    );
-
-    crystal.position.set(...position);
-    crystal.scale.y = 2.1;
-    world.add(crystal);
-
-    rotating.push({ object: crystal, speed: 0.35 });
-    decorative.push(crystal);
-
-    return crystal;
-  }
-
-  function makePillar(position, height = 8) {
-    const pillar = new THREE.Group();
-    pillar.position.set(...position);
-
-    const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.8, 1.1, height, 8),
-      darkPurple
-    );
-    pillar.add(body);
-
-    const top = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.5, 1.5, 0.45, 8),
-      gold
-    );
-    top.position.y = height / 2;
-    pillar.add(top);
-
-    world.add(pillar);
-    decorative.push(pillar);
-    return pillar;
-  }
-
-  // 1. Deep-space star field
-  onStep(8, 'Scattering the stars…');
-
-  const starCount = Math.floor(1700 * density);
+  // One continuous star field.
+  const starCount = quality?.isMobile ? 1300 : 2600;
   const starPositions = new Float32Array(starCount * 3);
-  const starColors = new Float32Array(starCount * 3);
 
   for (let i = 0; i < starCount; i++) {
-    starPositions[i * 3] = random(-250, 250);
-    starPositions[i * 3 + 1] = random(-130, 130);
-    starPositions[i * 3 + 2] = random(-1900, 100);
-
-    const tint = Math.random();
-    starColors[i * 3] = tint < 0.5 ? 0.55 : 0.9;
-    starColors[i * 3 + 1] = tint < 0.5 ? 0.7 : 0.75;
-    starColors[i * 3 + 2] = 1;
+    starPositions[i * 3] = (Math.random() - 0.5) * 260;
+    starPositions[i * 3 + 1] = (Math.random() - 0.5) * 150;
+    starPositions[i * 3 + 2] = -Math.random() * 1900;
   }
 
   const starGeometry = new THREE.BufferGeometry();
@@ -261,202 +281,168 @@ export async function createUniverse({
     'position',
     new THREE.BufferAttribute(starPositions, 3)
   );
-  starGeometry.setAttribute(
-    'color',
-    new THREE.BufferAttribute(starColors, 3)
-  );
 
   const stars = new THREE.Points(
     starGeometry,
     new THREE.PointsMaterial({
-      size: 0.85,
-      vertexColors: true,
+      color: 0xc6d9ff,
+      size: 0.38,
       transparent: true,
-      opacity: 0.9,
-      sizeAttenuation: true,
+      opacity: 0.85,
+      sizeAttenuation: true
     })
   );
-
   world.add(stars);
 
-  // 2. Red and blue floating energy particles
-  onStep(22, 'Awakening cosmic energy…');
+  // Red and blue magical particles.
+  const particleCount = quality?.isMobile ? 180 : 360;
+  const particlePositions = new Float32Array(particleCount * 3);
+  const particleColors = new Float32Array(particleCount * 3);
 
-  const energyCount = Math.floor(260 * density);
-  const energyPositions = new Float32Array(energyCount * 3);
-  const energyColors = new Float32Array(energyCount * 3);
-
-  for (let i = 0; i < energyCount; i++) {
-    energyPositions[i * 3] = random(-65, 65);
-    energyPositions[i * 3 + 1] = random(-35, 35);
-    energyPositions[i * 3 + 2] = random(-1850, 80);
+  for (let i = 0; i < particleCount; i++) {
+    particlePositions[i * 3] = (Math.random() - 0.5) * 70;
+    particlePositions[i * 3 + 1] = (Math.random() - 0.5) * 45;
+    particlePositions[i * 3 + 2] = -Math.random() * 1800;
 
     const red = i % 2 === 0;
-    energyColors[i * 3] = red ? 1 : 0.15;
-    energyColors[i * 3 + 1] = red ? 0.12 : 0.45;
-    energyColors[i * 3 + 2] = red ? 0.2 : 1;
+    particleColors[i * 3] = red ? 1 : 0.2;
+    particleColors[i * 3 + 1] = red ? 0.12 : 0.55;
+    particleColors[i * 3 + 2] = red ? 0.3 : 1;
   }
 
-  const energyGeometry = new THREE.BufferGeometry();
-  energyGeometry.setAttribute(
+  const particleGeometry = new THREE.BufferGeometry();
+  particleGeometry.setAttribute(
     'position',
-    new THREE.BufferAttribute(energyPositions, 3)
+    new THREE.BufferAttribute(particlePositions, 3)
   );
-  energyGeometry.setAttribute(
+  particleGeometry.setAttribute(
     'color',
-    new THREE.BufferAttribute(energyColors, 3)
+    new THREE.BufferAttribute(particleColors, 3)
   );
 
-  const energy = new THREE.Points(
-    energyGeometry,
+  const particles = new THREE.Points(
+    particleGeometry,
     new THREE.PointsMaterial({
-      size: 1.5,
+      size: 0.45,
       vertexColors: true,
       transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
+      opacity: 0.9
     })
   );
+  world.add(particles);
 
-  world.add(energy);
+  // Authored landmark layout along one continuous journey.
+  // Opening: distant planetary vista.
+  addPlanet(-32, 13, -95, 13, 0x343e86);
+  addPlanet(37, -12, -145, 8, 0x8b436c);
+  addCloudBank(-17, 8, -80, 2.4);
+  addCloudBank(20, -9, -125, 2);
 
-  // 3. Floating islands along one continuous journey
-  onStep(38, 'Raising floating islands…');
+  // First kingdom.
+  addIsland(-13, -2, -245, 1.35);
+  addCastle(-13, -0.5, -245, 1.1);
+  addWaterfall(-17, -1, -243, 10);
+  addWaterfall(-9, -1, -243, 7);
+  addCloudBank(-23, -7, -250, 1.6);
 
-  const islandCount = Math.max(5, Math.floor(15 * density));
+  // Ancient floating ruins.
+  addIsland(17, 8, -440, 0.9);
+  for (let i = 0; i < 7; i++) {
+    const a = i * Math.PI * 2 / 7;
+    addTower(
+      17 + Math.cos(a) * 5,
+      8,
+      -440 + Math.sin(a) * 4,
+      4 + (i % 3) * 2,
+      0.8
+    );
+  }
+  addGlowRing(17, 15, -440, 5, materials.gold, 0.3);
 
-  for (let i = 0; i < islandCount; i++) {
-    const z = -35 - i * 115;
+  // Giant portal passage.
+  addCloudBank(-10, 3, -625, 2.8);
+  addPortal(-10, 2, -635, 8);
+  addPlanet(35, 14, -650, 11, 0x315b9c);
 
-    makeIsland(
+  // Second kingdom.
+  addIsland(15, -5, -835, 1.5);
+  addCastle(15, -4, -835, 1.35);
+  addWaterfall(10, -4, -832, 13);
+  addWaterfall(20, -4, -832, 10);
+  addCloudBank(28, -9, -840, 2);
+
+  // Crystal garden.
+  for (let i = 0; i < 35; i++) {
+    const a = i * 2.399;
+    const r = 5 + (i % 5) * 1.5;
+    const crystal = addMesh(
+      new THREE.OctahedronGeometry(0.5 + (i % 4) * 0.25, 0),
+      i % 2 ? materials.blue : materials.red,
       [
-        random(-25, 25),
-        random(-13, 13),
-        z,
+        -16 + Math.cos(a) * r,
+        -2 + (i % 6) * 0.8,
+        -1080 + Math.sin(a) * r
       ],
-      random(0.65, 1.15)
+      [0.8, 2.5, 0.8],
+      [0.1, a, 0.15]
     );
 
-    if (i % 2 === 0) {
-      makeCloud([random(-35, 35), random(-18, 18), z - 15], random(0.8, 1.5));
-    }
+    clockObjects.push({
+      object: crystal,
+      speed: 0.18 + (i % 5) * 0.025,
+      baseRotation: crystal.rotation.y
+    });
   }
 
-  // 4. Distant planets
-  onStep(53, 'Placing distant planets…');
+  // Final celestial sanctuary.
+  addIsland(0, 2, -1450, 1.9);
+  addCastle(0, 3, -1450, 1.65);
+  addPortal(0, 12, -1467, 11);
+  addPlanet(-38, 20, -1510, 15, 0x55417e);
+  addPlanet(42, -5, -1490, 9, 0x345c8b);
+  addCloudBank(-23, -4, -1440, 2.8);
+  addCloudBank(24, 4, -1470, 2.6);
 
-  makePlanet([-65, 30, -180], 13, 0x55418e);
-  makePlanet([55, -18, -520], 9, 0x285b93);
-  makePlanet([-70, 20, -960], 15, 0x783b83);
-  makePlanet([65, 25, -1450], 11, 0x365b9c);
-
-  // 5. Crystal formations
-  onStep(65, 'Growing glowing crystals…');
-
-  for (let i = 0; i < Math.floor(35 * density); i++) {
-    makeCrystal(
-      [
-        random(-35, 35),
-        random(-17, 17),
-        random(-1750, -40),
-      ],
-      random(0.5, 1.7)
-    );
-  }
-
-  // 6. Ancient space pillars
-  onStep(76, 'Building ancient structures…');
-
-  for (let i = 0; i < 12; i++) {
-    const z = -100 - i * 130;
-    const side = i % 2 === 0 ? -1 : 1;
-
-    makePillar(
-      [side * random(18, 32), -5, z],
-      random(5, 12)
+  // Additional drifting cloud layers add depth.
+  for (let i = 0; i < 24; i++) {
+    const z = -80 - i * 68;
+    addCloudBank(
+      Math.sin(i * 1.9) * 38,
+      Math.cos(i * 1.3) * 15,
+      z,
+      0.8 + (i % 3) * 0.35
     );
   }
 
-  // 7. Additional drifting clouds
-  onStep(88, 'Painting the cosmic clouds…');
-
-  for (let i = 0; i < Math.floor(28 * density); i++) {
-    makeCloud(
-      [
-        random(-55, 55),
-        random(-24, 24),
-        random(-1800, 0),
-      ],
-      random(0.6, 1.4)
-    );
-  }
-
-  // 8. Floating decorative rings
-  onStep(96, 'Finishing the universe…');
-
-  for (let i = 0; i < 9; i++) {
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(random(3, 7), 0.12, 8, 48),
-      i % 2 ? cyan : gold
-    );
-
-    ring.position.set(
-      random(-35, 35),
-      random(-18, 18),
-      -80 - i * 190
-    );
-
-    ring.rotation.set(random(0, 3), random(0, 3), random(0, 3));
-    world.add(ring);
-
-    rotating.push({ object: ring, speed: 0.12 });
-    decorative.push(ring);
-  }
-
-  onStep(100, 'The universe is ready.');
-
-  // Animation update
   function update(time, delta, progress) {
-    if (!reducedMotion) {
-      stars.rotation.y = Math.sin(time * 0.025) * 0.025;
-      energy.rotation.y = Math.sin(time * 0.12) * 0.08;
-
-      animated.forEach((object, index) => {
-        object.position.y +=
-          Math.sin(time * 0.65 + index) * 0.0025;
-      });
-
-      rotating.forEach(({ object, speed }, index) => {
-        object.rotation.y += delta * speed;
-        object.rotation.x += delta * speed * 0.35;
-
-        object.position.y +=
-          Math.sin(time * 0.7 + index) * 0.0015;
-      });
+    for (const item of clockObjects) {
+      item.object.rotation.y =
+        item.baseRotation + time * item.speed;
     }
 
-    // A gentle light shift as the visitor scrolls
-    blueLight.intensity = 55 + Math.sin(time * 0.5) * 10;
-    pinkLight.intensity = 45 + Math.cos(time * 0.4) * 10;
+    for (const item of animatedObjects) {
+      item.object.position.y =
+        item.baseY + Math.sin(time * 1.5 + item.phase) * 0.12;
+    }
+
+    stars.rotation.z = Math.sin(time * 0.025) * 0.012;
+    particles.rotation.z = Math.sin(time * 0.08) * 0.035;
+
+    const position = particleGeometry.attributes.position;
+    for (let i = 0; i < particleCount; i++) {
+      const yIndex = i * 3 + 1;
+      position.array[yIndex] += Math.sin(time + i) * 0.001;
+    }
+    position.needsUpdate = true;
+
+    const chapter = Math.min(8, Math.floor(progress * 9));
+    onStep(chapter);
   }
 
-  // If the tablet struggles, hide some decorative objects.
   function reduceLoad() {
-    let hidden = 0;
-
-    for (let i = decorative.length - 1; i >= 0; i--) {
-      if (i % 2 === 0 && decorative[i].visible) {
-        decorative[i].visible = false;
-        hidden++;
-      }
-    }
-
-    return hidden;
+    particles.visible = false;
+    stars.material.size = 0.25;
   }
 
-  return {
-    update,
-    reduceLoad,
-  };
+  return { update, reduceLoad };
 }
