@@ -27,6 +27,13 @@ function setLoader(percent, message) {
   if (statusEl && message) statusEl.textContent = message;
 }
 
+const reported = {};
+function reportOnce(name, err) {
+  if (reported[name]) return;
+  reported[name] = true;
+  console.error('[' + name + '] frame error:', err);
+}
+
 function fail(message) {
   if (statusEl) {
     statusEl.textContent = message;
@@ -94,7 +101,7 @@ async function start() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.setClearColor(0x05061a, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = parseFloat(new URLSearchParams(window.location.search).get('exp')) || 1.05;
 
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -229,8 +236,8 @@ async function start() {
     pointer.x += (pointerTarget.x - pointer.x) * (1 - Math.exp(-delta * 3));
     pointer.y += (pointerTarget.y - pointer.y) * (1 - Math.exp(-delta * 3));
 
-    rig.update(progress, time, delta, pointer);
-    universe.update(time, delta, progress);
+    try { rig.update(progress, time, delta, pointer); } catch (err) { reportOnce('camera', err); }
+    try { universe.update(time, delta, progress); } catch (err) { reportOnce('universe', err); }
     renderer.render(scene, camera);
 
     if (hudFill && Math.abs(progress - shownProgress) > 0.001) {
@@ -268,7 +275,8 @@ async function start() {
           'quality: ' + quality.tier + '\n' +
           'fps: ' + lastFps.toFixed(0) + '\n' +
           'pixel ratio: ' + renderer.getPixelRatio().toFixed(2) + '\n' +
-          'scroll: ' + (progress * 100).toFixed(1) + '%';
+          'scroll: ' + (progress * 100).toFixed(1) + '%' +
+          (universe.status ? '\n' + universe.status : '');
       }
     }
   });
