@@ -1,30 +1,31 @@
 /* =========================================================
    BIRTHDAY UNIVERSE — js/universe.js   (REPLACES the old file)
-   The conductor of the 3D world. It builds ONE connected universe:
-   deep space with warped nebulae and distant galaxies, planets, a sea of
-   clouds and mist, floating islands with ancient ruins, the big island with
-   the Eternal Sky Citadel and its waterfalls, floating books / clocks /
-   gifts / crystals, the portal, the gift chamber, Gojo, and the red-and-blue
-   magic.
+   Builds ONE connected world and runs it every frame:
+   space (warped nebula, galaxies, planets), a sea of clouds and mist,
+   floating islands with ruins, the big island with the dark Gothic citadel
+   and waterfalls, a rock ledge with a seat beside the waterfall, real
+   branching trees, mineral crystals, floating books / clocks / gifts,
+   the portal, the gift chamber, Gojo, and subtle red-and-blue magic.
 
    New in this version:
-   - a lighting studio (reflection map) for believable materials
-   - one soft shadow-casting sun that follows the story (medium/high tiers)
-   - atmospheric height fog and anti-tiling on stone, rock and grass
-   - dark-glass windows, layered cliffs, varied forests
-
-   If one part fails to build, the rest of the world still appears
-   (add  ?debug  to the link to see which part failed).
+   - the vegetation is one shared forest (flora.js), crystals are mineral
+     formations (crystals.js), islands are placed from world positions
+   - Gojo gets anchors (platform, castle gate, rock seat, pedestal)
+   - special objects can be tapped (interact.js)
+   - visitor camera controls and music are passed in from main.js
+   If one part fails to build, the rest still appears (?debug shows which).
    ========================================================= */
 
 import * as THREE from 'three';
 import { LANDMARKS, journeyAt } from './camera.js';
-import { rng, TAU, xf, box, paint, merge } from './geo.js';
+import { rng, TAU, xf, box, cyl, paint, merge } from './geo.js';
 import * as TX from './textures.js';
 import { shared, createHalos, createFallingSpray } from './effects.js';
 import { createIsland, createRuin, createWaterfall } from './islands.js';
 import { createCastle } from './castle.js';
-import { createCrystals, createFloatingObjects, createArmillary, createDebris, createMagicCircle } from './props.js';
+import { createFlora } from './flora.js';
+import { createCrystalSystem } from './crystals.js';
+import { createFloatingObjects, createArmillary, createDebris, createMagicCircle, createChest, createHeroBook } from './props.js';
 import { createPortal, createChamberTemple, createFinale } from './portal.js';
 import {
   buildPathSamples, pathDistance, createSky, addGalaxies, createStars, createNebulaCards, createSuns, createPlanets,
@@ -32,6 +33,8 @@ import {
 } from './cosmos.js';
 import { patchWorldMaterial, createEnvironment, applyEnv, FLAGS } from './materials.js';
 import { createGojo } from './gojo.js';
+import { createInteractions } from './interact.js';
+import { INTERACTIONS, CRYSTAL_GOAL } from './content.js';
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
@@ -55,12 +58,10 @@ const ISLETS = [
 ];
 
 function shadowFlags(obj, cast, receive) {
-  obj.traverse((m) => {
-    if (m.isMesh) { m.castShadow = cast; m.receiveShadow = receive; }
-  });
+  obj.traverse((m) => { if (m.isMesh) { m.castShadow = cast; m.receiveShadow = receive; } });
 }
 
-export async function createUniverse({ scene, camera, renderer, quality, onStep }) {
+export async function createUniverse({ scene, camera, renderer, quality, onStep, controls, audio }) {
   const d = quality.density;
   const low = quality.tier === 'low';
   const params = new URLSearchParams(window.location.search);
@@ -74,6 +75,7 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
     try { return await fn(); } catch (e) { console.error('[universe] ' + name + ' failed:', e); failed.push(name); return null; }
   };
   const addUpdater = (name, fn) => updaters.push({ name, fn, errors: 0 });
+  const sfx = (n) => { if (audio) audio.sfx(n); };
   shared.uPixelRatio.value = renderer.getPixelRatio();
 
   /* ---------- fog and lights ---------- */
@@ -107,7 +109,7 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
   const rockTex = TX.makeRockTexture(256);
   const grassTex = TX.makeGrassTexture(256);
   await TX.tick();
-  await step(24, 'Growing grass and drawing runes…');
+  await step(24, 'Drawing runes and glass…');
   const runeTex = TX.makeRuneTextures();
   const circleTex = TX.makeMagicCircleTexture(512);
   const roseTex = TX.makeRoseWindowTexture(512);
@@ -125,7 +127,6 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
   const galaxyTex = [TX.makeGalaxyTexture(1, 0.6, 0.42, 0), TX.makeGalaxyTexture(2, -0.4, 0.55, 40), TX.makeGalaxyTexture(3, 1.1, 0.35, -20)];
   await TX.tick();
 
-  /* reflections: a small lighting studio, rendered once */
   let envMap = null;
   await safe('environment', async () => { envMap = createEnvironment(renderer); });
 
@@ -142,16 +143,10 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
     cloth: new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }),
   };
   if (envMap) {
-    applyEnv(mats.grass, envMap, 0.3);
-    applyEnv(mats.rock, envMap, 0.4);
-    applyEnv(mats.tree, envMap, 0.3);
-    applyEnv(mats.stone, envMap, 0.55);
-    applyEnv(mats.roof, envMap, 0.85);
-    applyEnv(mats.gold, envMap, 1.3);
-    applyEnv(mats.glassDark, envMap, 1.6);
-    applyEnv(mats.cloth, envMap, 0.3);
+    applyEnv(mats.grass, envMap, 0.3); applyEnv(mats.rock, envMap, 0.4); applyEnv(mats.tree, envMap, 0.3);
+    applyEnv(mats.stone, envMap, 0.55); applyEnv(mats.roof, envMap, 0.85); applyEnv(mats.gold, envMap, 1.3);
+    applyEnv(mats.glassDark, envMap, 1.6); applyEnv(mats.cloth, envMap, 0.3);
   }
-  /* atmospheric height fog on everything lit; anti-tiling on textured surfaces */
   ['grass', 'rock', 'tree', 'stone', 'roof', 'gold', 'glassDark', 'cloth'].forEach((k) => patchWorldMaterial(mats[k]));
   const waterMat = new THREE.ShaderMaterial({
     uniforms: { uTime: shared.uTime, uMap: { value: waterTex } },
@@ -172,7 +167,12 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
 
-  /* ---------- space: sky, galaxies, stars, nebulae, suns, planets ---------- */
+  /* the shared forest and the crystal system (both collect placements from every island) */
+  let flora = null, crystals = null;
+  await safe('forest kit', async () => { flora = createFlora(quality, envMap); });
+  await safe('crystal kit', async () => { crystals = createCrystalSystem({ envMap, rockMaterial: mats.rock }); });
+
+  /* ---------- space ---------- */
   await step(44, 'Lighting stars and planets…');
   const samples = buildPathSamples();
   const sky = createSky(skyTex);
@@ -180,10 +180,10 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
   scene.add(sky);
   scene.add(createStars(d));
   scene.add(createSuns(glowTex));
-  let nebula = null, dust = null;
+  let nebula = null, dust = null, planets = null;
   await safe('nebula', async () => { nebula = createNebulaCards(smokeTex, Math.max(3, Math.round(8 * d)), samples); scene.add(nebula); });
   await safe('planets', async () => {
-    const planets = createPlanets(planetTex, quality);
+    planets = createPlanets(planetTex, quality);
     scene.add(planets.group);
     addUpdater('planets', (t, dt) => planets.update(dt));
   });
@@ -192,25 +192,26 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
   const rand = rng(2024);
   const cloudSpecs = worldCloudSpecs(rand, d, samples);
   const halos = [];
-  const crystalClusters = [];
   const sprays = [];
   const interactables = { crystals: [], objects: null };
   const cloudsAround = (x, y, z, r, n) => cloudSpecs.push(...islandCloudSpecs(rand, x, y, z, r, Math.max(2, Math.round(n * d))));
+  const crystalSpots = []; // {x,y,z,scale,color,n,down,play}
 
   /* ---------- the big island with the citadel ---------- */
   await step(56, 'Raising the floating island and citadel…');
   const isl = V(LANDMARKS.island);
   const castlePos = V(LANDMARKS.castle);
   const castleRel = castlePos.clone().sub(isl);
-  const CASTLE_YAW = 1.03;
+  const CASTLE_YAW = LANDMARKS.castleYaw;
   let mainIsland = null;
   await safe('main island', async () => {
     const roadX = (z) => castleRel.x + z * Math.sin(CASTLE_YAW);
     const roadZ = (z) => castleRel.z + z * Math.cos(CASTLE_YAW);
     mainIsland = createIsland({
-      radius: LANDMARKS.islandRadius, depth: 78, seed: 3, amp: 3.2, flatR: 34,
-      segs: low ? 72 : 112, ringsTop: 20, ringsBody: low ? 30 : 44, bands: 8, mats,
-      trees: 120 * d, rocks: 34 * d, chunks: Math.round(18 * d), stalactites: 26 * d, treeScale: 1.2,
+      radius: LANDMARKS.islandRadius, depth: 78, seed: 3, amp: 3.2, flatR: 34, position: isl,
+      segs: low ? 72 : 112, ringsTop: 20, ringsBody: low ? 30 : 44, bands: 8, mats, flora,
+      trees: 70 * d, grass: 260 * d, rocks: 34 * d, chunks: Math.round(18 * d), stalactites: 26 * d, treeScale: 1.25,
+      mix: { oak: 3, pine: 2.5, birch: 1.5, gnarl: 1.2, spirit: 0.5 },
       castShadow: quality.shadows, receiveShadow: quality.shadows,
       exclude: [
         { x: castleRel.x, z: castleRel.z, r: 48 },
@@ -218,8 +219,8 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
         { x: roadX(50), z: roadZ(50), r: 9 },
       ],
     });
-    mainIsland.group.position.copy(isl);
     scene.add(mainIsland.group);
+    const iy = mainIsland.origin.y;
 
     /* waterfalls pour off the rim into the cloud sea */
     const baseTh = Math.atan2(LANDMARKS.waterfall[2] - isl.z, LANDMARKS.waterfall[0] - isl.x);
@@ -227,7 +228,7 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
     falls.slice(0, low ? 2 : 3).forEach(([th, width, height], i) => {
       const rim = mainIsland.rimR(th);
       const hy = mainIsland.heightAt(Math.cos(th) * rim * 0.93, Math.sin(th) * rim * 0.93);
-      const origin = new THREE.Vector3(isl.x + Math.cos(th) * rim * 0.99, isl.y + (hy === null ? 0 : hy) - 0.8, isl.z + Math.sin(th) * rim * 0.99);
+      const origin = new THREE.Vector3(isl.x + Math.cos(th) * rim * 0.99, iy + (hy === null ? 0 : hy) - 0.8, isl.z + Math.sin(th) * rim * 0.99);
       const out = new THREE.Vector3(Math.cos(th), 0, Math.sin(th));
       scene.add(createWaterfall({ origin, out, width, height, material: waterMat }));
       const foot = origin.clone().add(out.clone().multiplyScalar(3.2));
@@ -239,57 +240,57 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
       sprays.push(top, bottom);
       cloudSpecs.push({ x: foot.x, y: origin.y - height + 2, z: foot.z, w: 46, h: 30, color: 0xc9dcff, a: 0.5 });
       cloudSpecs.push({ x: foot.x + out.x * 8, y: origin.y - height + 6, z: foot.z + out.z * 8, w: 36, h: 26, color: 0xb6c8ff, a: 0.42 });
-      /* mist where the water leaves the rim */
       cloudSpecs.push({ x: origin.x + out.x * 5, y: origin.y - 4, z: origin.z + out.z * 5, w: 26, h: 16, color: 0xd5e4ff, a: 0.3 });
     });
 
-    /* low mist hugging the rim and the road to the gate */
+    /* low mist hugging the rim */
     const mr = rng(321);
     for (let i = 0; i < Math.round(16 * d) + 4; i++) {
       const th = mr() * TAU, rim = mainIsland.rimR(th);
       cloudSpecs.push({
-        x: isl.x + Math.cos(th) * rim * (0.9 + mr() * 0.25), y: isl.y - 2 + mr() * 9, z: isl.z + Math.sin(th) * rim * (0.9 + mr() * 0.25),
+        x: isl.x + Math.cos(th) * rim * (0.9 + mr() * 0.25), y: iy - 2 + mr() * 9, z: isl.z + Math.sin(th) * rim * (0.9 + mr() * 0.25),
         w: 50 + mr() * 50, h: 14 + mr() * 8, color: 0x9fb4ff, a: 0.14 + mr() * 0.1,
       });
     }
 
-    /* crystals around the rim, and hanging under the island */
+    /* crystals: a few formations near the rim, and some hanging under the island */
     const rr = rng(5);
-    for (let i = 0; i < 9; i++) {
-      const th = (i / 9) * TAU + rr() * 0.5;
+    for (let i = 0; i < 6; i++) {
+      const th = (i / 6) * TAU + rr() * 0.5;
       const rim = mainIsland.rimR(th);
       const x = Math.cos(th) * rim * 0.84, z = Math.sin(th) * rim * 0.84;
       const y = mainIsland.heightAt(x, z);
       if (y === null) continue;
-      crystalClusters.push({ x: isl.x + x, y: isl.y + y, z: isl.z + z, scale: 1.1 + rr() * 1.2, color: i % 3, n: 6 });
+      crystalSpots.push({ x: isl.x + x, y: iy + y, z: isl.z + z, scale: 1.1 + rr() * 1.1, color: i % 4, n: 8 });
     }
     for (let i = 0; i < 6; i++) {
       const p = mainIsland.bodyPoint(rr() * TAU, 0.3 + rr() * 0.35);
-      crystalClusters.push({ x: isl.x + p.x, y: isl.y + p.y, z: isl.z + p.z, scale: 1.2 + rr() * 0.8, color: i % 2 ? 0 : 1, n: 5, down: true });
+      crystalSpots.push({ x: isl.x + p.x, y: iy + p.y, z: isl.z + p.z, scale: 1.2 + rr() * 0.8, color: i % 2 ? 0 : 1, n: 6, down: true });
     }
-    cloudsAround(isl.x, isl.y - 50, isl.z, 62, 9);
+    cloudsAround(isl.x, iy - 50, isl.z, 62, 9);
   });
 
+  let castleGroup = null;
   await safe('castle', async () => {
     const castle = createCastle({ mats, roseTexture: roseTex, seed: 7 });
-    castle.group.position.set(castlePos.x, castlePos.y + 1.0, castlePos.z);
+    castle.group.position.set(castlePos.x, castlePos.y, castlePos.z);
     castle.group.rotation.y = CASTLE_YAW;
     castle.group.add(createHalos(castle.halos, { scale: low ? 0.7 : 0.85 }));
     scene.add(castle.group);
+    castleGroup = castle.group;
     addUpdater('castle', (t) => castle.update(t));
   });
 
   /* ---------- Gojo's platform ---------- */
-  await step(68, 'Building Gojo\'s platform…');
+  await step(66, 'Building Gojo\'s platform…');
   const gojoPos = V(LANDMARKS.gojo);
   let platformPos = gojoPos.clone();
   await safe('gojo platform', async () => {
     const pl = createIsland({
       radius: 14, depth: 20, seed: 11, amp: 0.9, flatR: 9, segs: 48, ringsTop: 10, ringsBody: 16, bands: 4,
-      mats, trees: 0, rocks: 3, chunks: 0, stalactites: 0, merged: true,
+      position: gojoPos, mats, rocks: 3, chunks: 0, stalactites: 0, merged: true,
       castShadow: false, receiveShadow: quality.shadows,
     });
-    pl.group.position.set(gojoPos.x, gojoPos.y - pl.topY, gojoPos.z);
     scene.add(pl.group);
     const dais = new THREE.Mesh(
       merge([paint(xf(new THREE.CylinderGeometry(7, 7.6, 0.8, 36), { y: 0.4 }), 0xb8bdc9, 0.1, rng(1))]),
@@ -309,9 +310,40 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
     circle.mesh.position.set(gojoPos.x, gojoPos.y + 0.95, gojoPos.z);
     scene.add(circle.mesh);
     addUpdater('platform circle', (t) => circle.update(t));
-    crystalClusters.push({ x: gojoPos.x + 9, y: gojoPos.y + 0.2, z: gojoPos.z + 2, scale: 1.0, color: 0, n: 6 });
-    crystalClusters.push({ x: gojoPos.x - 8, y: gojoPos.y + 0.2, z: gojoPos.z - 6, scale: 0.9, color: 2, n: 5 });
+    crystalSpots.push({ x: gojoPos.x + 9, y: gojoPos.y + 0.2, z: gojoPos.z + 2, scale: 1.0, color: 0, n: 7 });
+    crystalSpots.push({ x: gojoPos.x - 8, y: gojoPos.y + 0.2, z: gojoPos.z - 6, scale: 0.9, color: 2, n: 6 });
     cloudsAround(gojoPos.x, gojoPos.y - 12, gojoPos.z, 14, 10);
+  });
+
+  /* ---------- the memory ledge: a small rock shelf beside the waterfall, with Gojo's seat and a chest ---------- */
+  await step(70, 'Carving a seat beside the waterfall…');
+  const ledgePos = V(LANDMARKS.ledge);
+  const seatPos = new THREE.Vector3(ledgePos.x - 3.4, ledgePos.y, ledgePos.z + 0.6);
+  const seatFaceTo = new THREE.Vector3(LANDMARKS.waterfall[0] + 3, ledgePos.y, LANDMARKS.waterfall[2] - 2);
+  let seatMesh = null, chest = null;
+  await safe('memory ledge', async () => {
+    const lg = createIsland({
+      radius: 7.5, depth: 11, seed: 71, amp: 0.4, flatR: 5, segs: 40, ringsTop: 8, ringsBody: 12, bands: 3,
+      position: ledgePos, mats, rocks: 0, chunks: 0, stalactites: 0, merged: true,
+      castShadow: false, receiveShadow: quality.shadows,
+    });
+    scene.add(lg.group);
+    const r = rng(33);
+    const seatGeo = merge([
+      paint(xf(cyl(2.3, 2.7, 1.0, 9, 4), { y: 0.5 }), 0x8a8f9c, 0.3, r),
+      paint(xf(cyl(2.0, 2.3, 0.8, 9, 4), { y: 1.4, ry: 0.4 }), 0x9aa0ad, 0.3, r),
+    ]);
+    seatMesh = new THREE.Mesh(seatGeo, mats.stone);
+    seatMesh.position.set(seatPos.x, seatPos.y, seatPos.z);
+    seatMesh.castShadow = true; seatMesh.receiveShadow = true;
+    scene.add(seatMesh);
+    chest = createChest(envMap);
+    chest.group.position.set(ledgePos.x + 2.6, ledgePos.y + 0.05, ledgePos.z - 2.2);
+    chest.group.rotation.y = Math.atan2(76 - ledgePos.x, -612 - ledgePos.z) - 0.2;
+    shadowFlags(chest.group, true, true);
+    scene.add(chest.group);
+    crystalSpots.push({ x: ledgePos.x + 0.6, y: ledgePos.y + 0.05, z: ledgePos.z + 3.6, scale: 0.7, color: 3, n: 6 });
+    cloudsAround(ledgePos.x, ledgePos.y - 8, ledgePos.z, 8, 4);
   });
 
   /* ---------- floating islets with ancient ruins ---------- */
@@ -324,19 +356,19 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
       const depth = r * 1.5;
       if (pathDistance(samples, x, y - depth * 0.35, z) < r * 1.15 + 12) continue;
       const is = createIsland({
-        radius: r, depth, seed: 20 + i, amp: r * 0.07, flatR: r * 0.5,
-        segs: low ? 36 : 56, ringsTop: 8, ringsBody: 14, bands: 4, mats,
-        merged: true, trees: kind === 'tower' || kind === 'shrine' ? 6 * d : 10 * d, rocks: 0, chunks: 0, stalactites: 0, treeScale: 0.7,
+        radius: r, depth, seed: 20 + i, amp: r * 0.07, flatR: r * 0.5, position: new THREE.Vector3(x, y, z),
+        segs: low ? 36 : 56, ringsTop: 8, ringsBody: 14, bands: 4, mats, flora,
+        merged: true, trees: (kind === 'tower' || kind === 'shrine' ? 5 : 8) * d, grass: 20 * d, rocks: 0, chunks: 0, stalactites: 0, treeScale: 0.75,
+        mix: i % 3 === 0 ? { oak: 3, birch: 2, spirit: 0.5 } : i % 3 === 1 ? { pine: 3, gnarl: 1.5, oak: 1 } : { oak: 2, gnarl: 2, spirit: 1 },
         exclude: [{ x: 0, z: 0, r: r * 0.5 }],
       });
-      is.group.position.set(x, y - is.topY, z);
       scene.add(is.group);
       const ruin = createRuin(kind, Math.max(0.55, r / 17), i + 3, mats.stone);
       ruin.position.set(x, y + 0.2, z);
       ruin.rotation.y = i * 1.3;
       ruin.castShadow = false; ruin.receiveShadow = false;
       scene.add(ruin);
-      crystalClusters.push({ x: x + r * 0.6, y: y, z: z + r * 0.3, scale: 0.8 + (i % 3) * 0.2, color: i % 3, n: 5 });
+      if (i % 2 === 0) crystalSpots.push({ x: x + r * 0.6, y, z: z + r * 0.3, scale: 0.8 + (i % 3) * 0.2, color: i % 4, n: 6 });
       cloudsAround(x, y - depth * 0.7, z, r, 3);
       made++;
     }
@@ -347,8 +379,9 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
   const chamberTarget = V(LANDMARKS.chamber);
   const chamberTopY = 80;
   let chamberSpot = new THREE.Vector3(chamberTarget.x, chamberTopY + 6, chamberTarget.z);
+  let portal = null;
   await safe('portal', async () => {
-    const portal = createPortal({ rune: runeTex, mats, envMap, density: d });
+    portal = createPortal({ rune: runeTex, mats, envMap, density: d });
     portal.group.position.copy(V(LANDMARKS.portal));
     scene.add(portal.group);
     addUpdater('portal', (t) => portal.update(t));
@@ -358,11 +391,10 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
   let chamberFloorY = chamberTopY;
   await safe('chamber', async () => {
     const ci = createIsland({
-      radius: 38, depth: 36, seed: 31, amp: 1.2, flatR: 30, segs: low ? 56 : 72, ringsTop: 12, ringsBody: 22, bands: 5,
-      mats, trees: 0, rocks: 4 * d, chunks: 6, stalactites: 14 * d,
+      radius: 38, depth: 36, seed: 31, amp: 1.2, flatR: 30, position: new THREE.Vector3(chamberTarget.x, chamberTopY, chamberTarget.z),
+      segs: low ? 56 : 72, ringsTop: 12, ringsBody: 22, bands: 5, mats, rocks: 4 * d, chunks: 6, stalactites: 14 * d,
       castShadow: false, receiveShadow: quality.shadows,
     });
-    ci.group.position.set(chamberTarget.x, chamberTopY - ci.topY, chamberTarget.z);
     scene.add(ci.group);
     const temple = createChamberTemple({ mats, envMap });
     temple.group.position.set(chamberTarget.x, chamberTopY - 0.3, chamberTarget.z);
@@ -376,7 +408,6 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
     scene.add(circle.mesh);
     addUpdater('chamber circle', (t) => circle.update(t));
 
-    /* floating stepping-stones from the portal to the chamber */
     const rr = rng(77);
     const slabs = [];
     for (let i = 0; i < 9; i++) {
@@ -393,8 +424,10 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
     addUpdater('finale', (t, dt, p) => finale.update(t, p));
   });
 
-  /* ---------- floating books, clocks, gifts, crystals, armillary ---------- */
+  /* ---------- floating books, clocks, gifts, armillary, hero book ---------- */
   await step(90, 'Scattering books, clocks and gifts…');
+  let armA = null, armTime = 0, armSpeed = 1;
+  let heroBook = null;
   await safe('floating objects', async () => {
     const r = rng(404);
     const items = [];
@@ -410,7 +443,7 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
         made++;
       }
     };
-    place('book', Dd[0], Dd[1], Dd[2], 55, Math.round(16 * d) + 4);
+    place('book', Dd[0], Dd[1], Dd[2], 55, Math.round(14 * d) + 4);
     place('clock', Dd[0], Dd[1], Dd[2], 55, Math.round(9 * d) + 3);
     place('gift', Dd[0], Dd[1], Dd[2], 55, Math.round(12 * d) + 3);
     place('book', -30, 42, -655, 30, Math.round(6 * d) + 2);
@@ -431,31 +464,36 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
       }
       objs.update(t);
     });
+    heroBook = createHeroBook();
+    heroBook.group.position.set(-27, 12, -301);
+    heroBook.group.rotation.y = 0.6;
+    heroBook.group.rotation.x = -0.25;
+    scene.add(heroBook.group);
+    addUpdater('hero book', (t) => { heroBook.group.position.y = 12 + Math.sin(t * 0.8) * 0.5; });
   });
 
   await safe('armillary', async () => {
-    const a1 = createArmillary(7, envMap);
-    a1.group.position.set(-38, 14, -318);
+    armA = createArmillary(7, envMap);
+    armA.group.position.set(-38, 14, -318);
     const a2 = createArmillary(5, envMap);
     a2.group.position.set(150, 25, -790);
-    scene.add(a1.group, a2.group);
-    halos.push({ x: -38, y: 14, z: -318, size: 5, color: 0x7fd0ff }, { x: 150, y: 25, z: -790, size: 4, color: 0x7fd0ff });
-    addUpdater('armillary', (t) => { a1.update(t); a2.update(t + 3); });
+    scene.add(armA.group, a2.group);
+    halos.push({ x: -38, y: 14, z: -318, size: 4, color: 0x7fd0ff }, { x: 150, y: 25, z: -790, size: 3.5, color: 0x7fd0ff });
+    addUpdater('armillary', (t, dt) => { armTime += dt * armSpeed; armA.update(armTime); a2.update(t + 3); });
   });
 
+  const playClusters = [];
   await safe('play field crystals', async () => {
     const r = rng(606);
     const P = LANDMARKS.playField;
     let made = 0, tries = 0;
-    const n = Math.round(22 * d) + 6;
+    const n = Math.round(14 * d) + 6;
     while (made < n && tries < n * 30) {
       tries++;
       const a = r() * TAU, dist = 8 + r() * 60;
       const x = P[0] + Math.cos(a) * dist, y = P[1] + (r() - 0.5) * 40, z = P[2] + Math.sin(a) * dist;
       if (pathDistance(samples, x, y, z) < 12) continue;
-      const c = { x, y, z, scale: 0.8 + r() * 0.9, color: made % 3, n: 5 };
-      crystalClusters.push(c);
-      interactables.crystals.push(c);
+      crystalSpots.push({ x, y, z, scale: 0.9 + r() * 0.9, color: made % 4, n: 8, play: true });
       made++;
     }
   });
@@ -478,31 +516,177 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
     scene.add(createDebris(list, dm));
   });
 
+  /* ---------- forest and crystals are built once, from every island's placements ---------- */
+  await safe('forest', async () => {
+    if (flora) scene.add(flora.build({ treeShadows: quality.shadows && quality.tier === "high", receiveShadow: quality.shadows }));
+  });
   await safe('crystals', async () => {
-    const cr = createCrystals(crystalClusters, { envMap });
-    scene.add(cr.group);
-    halos.push(...cr.halos);
+    if (!crystals) return;
+    crystalSpots.forEach((c, i) => {
+      const cl = crystals.addCluster({ ...c, id: i });
+      if (c.play) playClusters.push(cl);
+      if (i % 3 === 0) halos.push({ x: c.x, y: c.y + c.scale * 2, z: c.z, size: 2 + c.scale, color: [0x4aa8ff, 0xa078ff, 0xff4a66, 0xbfeeff][c.color] });
+    });
+    const group = crystals.build();
+    group.children.forEach((m) => { m.castShadow = false; });
+    scene.add(group);
+    addUpdater('crystals', (t, dt) => crystals.update(t, dt));
   });
   await safe('halos', async () => { scene.add(createHalos(halos, { scale: low ? 0.7 : 0.85 })); });
 
-  /* ---------- clouds and mist (one batch for the whole world) ---------- */
+  /* ---------- clouds and mist ---------- */
   await step(95, 'Drifting clouds into place…');
-  let cloudMesh = null;
   await safe('clouds', async () => {
     const maxClouds = low ? 190 : quality.tier === 'medium' ? 290 : 440;
     const specs = cloudSpecs.length > maxClouds ? cloudSpecs.filter((_, i) => i % Math.ceil(cloudSpecs.length / maxClouds) === 0) : cloudSpecs;
-    cloudMesh = createClouds(specs, cloudTex, { color: fog.color, density: fog.density });
-    scene.add(cloudMesh);
+    scene.add(createClouds(specs, cloudTex, { color: fog.color, density: fog.density }));
   });
 
-  /* ---------- Gojo (loads in the background so the world appears first) ---------- */
+  /* ---------- where Gojo goes ---------- */
+  const roadFront = new THREE.Vector3(
+    castlePos.x + 46 * Math.sin(CASTLE_YAW), castlePos.y + 0.62, castlePos.z + 46 * Math.cos(CASTLE_YAW)
+  );
   const gojo = createGojo({
-    camera, quality, glowTexture: glowTex, platformPos, chamberPos: chamberSpot, envMap,
+    camera, quality, glowTexture: glowTex, envMap,
+    anchors: {
+      platform: platformPos,
+      gate: roadFront,
+      seat: { pos: seatPos, floorY: ledgePos.y, faceTo: seatFaceTo },
+      chamber: chamberSpot,
+    },
     onStatus: (s) => { state.status = s; },
+    onSeatHeight: (h) => { if (seatMesh) seatMesh.scale.y = Math.max(0.5, h / 1.8); },
   });
   scene.add(gojo.root);
   addUpdater('gojo', (t, dt, p) => gojo.update(t, dt, p));
   gojo.load().catch((e) => { console.warn('Gojo failed to load', e); state.status = 'Gojo failed: ' + (e && e.message); });
+
+  /* ---------- tappable objects ---------- */
+  const interactions = createInteractions({ scene, camera, canvas: renderer.domElement, controls });
+  await safe('interactions', async () => {
+    const I = interactions;
+    const tmpV = new THREE.Vector3();
+    const info = (key) => INTERACTIONS[key] || { title: key, text: '' };
+    const finishAfter = (seconds, finish) => I.api.tween(seconds, () => {}, finish);
+
+    /* Gojo: tap him and he waves */
+    I.register({
+      id: 'gojo', hint: false, repeatable: true, radius: 3,
+      position: () => gojo.focusPoint(tmpV),
+      onActivate(api, item, finish) {
+        gojo.greet();
+        api.ripple(gojo.focusPoint(new THREE.Vector3()), 0x7fd0ff, 7);
+        sfx('chime');
+        api.showCard(info('gojo').title, info('gojo').text);
+        finishAfter(1.5, finish);
+      },
+    });
+
+    /* the big Book of Memories near the camera in chapter III */
+    if (heroBook) {
+      I.register({
+        id: 'memoryBook', radius: 5, color: 0xffe9b0,
+        position: () => heroBook.group.position,
+        onActivate(api, item, finish) {
+          gojo.attend(heroBook.group.position, 3);
+          sfx('open');
+          api.ripple(heroBook.group.position, 0xffe9b0, 12);
+          api.tween(2.6, (k) => heroBook.flip(k), () => {
+            api.showCard(info('memoryBook').title, info('memoryBook').text);
+            api.tween(1.8, (k) => heroBook.flip(1 - k), finish);
+          });
+        },
+      });
+    }
+
+    /* the treasure chest on the memory ledge */
+    if (chest) {
+      I.register({
+        id: 'chest', radius: 3.2, color: 0xffe2a0,
+        position: () => tmpV.set(ledgePos.x + 2.6, ledgePos.y + 1.2, ledgePos.z - 2.2).clone(),
+        onActivate(api, item, finish) {
+          gojo.attend(tmpV.set(ledgePos.x + 2.6, ledgePos.y + 1.2, ledgePos.z - 2.2), 4);
+          sfx('open');
+          api.ripple(new THREE.Vector3(ledgePos.x + 2.6, ledgePos.y + 1.5, ledgePos.z - 2.2), 0xffe2a0, 9);
+          api.tween(1.5, (k) => chest.open(k * k * (3 - 2 * k)), () => {
+            api.showCard(info('chest').title, info('chest').text);
+            finishAfter(6, () => api.tween(1.2, (k) => chest.open(1 - k), finish));
+          });
+        },
+      });
+    }
+
+    /* the armillary sphere spins up */
+    if (armA) {
+      I.register({
+        id: 'armillary', radius: 8, color: 0x9fe0ff,
+        position: () => armA.group.position,
+        onActivate(api, item, finish) {
+          sfx('chime');
+          api.ripple(armA.group.position, 0x9fe0ff, 16);
+          api.showCard(info('armillary').title, info('armillary').text);
+          api.tween(3.5, (k) => { armSpeed = 1 + 7 * Math.sin(k * Math.PI); }, () => { armSpeed = 1; finish(); });
+        },
+      });
+    }
+
+    /* the portal */
+    if (portal) {
+      I.register({
+        id: 'portal', radius: 18, color: 0x9fc8ff,
+        position: () => V(LANDMARKS.portal),
+        onActivate(api, item, finish) {
+          sfx('whoosh');
+          api.ripple(V(LANDMARKS.portal), 0x9fc8ff, 40);
+          api.showCard(info('portal').title, info('portal').text);
+          finishAfter(2, finish);
+        },
+      });
+    }
+
+    /* the moon */
+    const moon = planets && planets.bodies.find((b) => b.name === 'moon');
+    if (moon) {
+      I.register({
+        id: 'moon', radius: moon.r * 0.9, color: 0xcfe0ff,
+        position: () => moon.pos,
+        onActivate(api, item, finish) {
+          sfx('chime');
+          api.ripple(moon.pos, 0xcfe0ff, moon.r * 3);
+          api.showCard(info('moon').title, info('moon').text);
+          finishAfter(2, finish);
+        },
+      });
+    }
+
+    /* five wish crystals in the play field: find them all for a hidden message */
+    let found = 0;
+    const chosen = playClusters.slice(0, CRYSTAL_GOAL);
+    I.api.setCounter('');
+    chosen.forEach((cl, idx) => {
+      I.register({
+        id: 'crystal-' + idx, radius: 3.4 * cl.scale, color: 0xbfeeff,
+        position: () => tmpV.set(cl.x, cl.y + cl.scale * 1.8, cl.z).clone(),
+        onActivate(api, item, finish) {
+          found += 1;
+          if (crystals) crystals.markFound(cl);
+          gojo.attend(new THREE.Vector3(cl.x, cl.y + 2, cl.z), 2.5);
+          sfx('collect');
+          api.ripple(new THREE.Vector3(cl.x, cl.y + cl.scale * 1.8, cl.z), 0xbfeeff, 10);
+          api.setCounter('Crystals ' + found + ' / ' + chosen.length);
+          if (found === 1) api.showCard(info('crystal').title, info('crystal').text);
+          if (found === chosen.length) {
+            sfx('open');
+            api.ripple(V(LANDMARKS.portal), 0xffe2a0, 46);
+            api.showCard(info('secret').title, info('secret').text);
+          }
+          finishAfter(0.8, finish);
+        },
+      });
+    });
+    interactables.crystals = chosen;
+  });
+  addUpdater('interactions', (t, dt) => interactions.update(t, dt));
 
   /* ---------- ONE shared warm/cool light that moves to wherever the camera is ---------- */
   const siteLight = new THREE.PointLight(0xffb26b, 0, 140, 2);
@@ -526,13 +710,14 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
   /* ---------- the sun's shadow follows the story ---------- */
   if (quality.shadows) {
     const sunDir = SUN_POSITION.clone().normalize();
-    const tmp = { pos: new THREE.Vector3(), look: new THREE.Vector3(), side: 0, roll: 0 };
+    const tmp = { pos: new THREE.Vector3(), look: new THREE.Vector3(), side: 0, roll: 0, free: 1 };
     const focus = new THREE.Vector3();
     let curSize = 0;
     addUpdater('shadow focus', (t, dt, p) => {
       let size;
       if (p < 0.2) { focus.copy(platformPos); size = 28; }
       else if (p > 0.86) { focus.copy(chamberSpot); size = 52; }
+      else if (p > 0.445 && p < 0.56) { focus.copy(seatPos); size = 34; }
       else { journeyAt(p, tmp); focus.copy(tmp.look); size = 100; }
       const snap = size / 200;
       focus.set(Math.round(focus.x / snap) * snap, Math.round(focus.y / snap) * snap, Math.round(focus.z / snap) * snap);
@@ -548,6 +733,7 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
     });
   }
 
+  if (controls) controls.setFocusSource((out) => gojo.focusPoint(out));
   if (failed.length) console.warn('[universe] parts that failed to build:', failed.join(', '));
 
   /* ---------- every frame ---------- */
@@ -575,8 +761,10 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep 
       if (loadLevel === 1) { if (nebula) nebula.visible = false; if (dust) dust.visible = false; }
       if (loadLevel === 2) { sprays.forEach((s) => { s.visible = false; }); }
     },
+    focusPoint(out) { return gojo.focusPoint(out); },
     get status() {
-      return state.status + (failed.length ? '\nfailed parts: ' + failed.join(', ') : '') + (FLAGS.safe ? '\nSAFE MODE' : '');
+      return state.status + ' | ' + gojo.status.split(' | ').slice(1).join(' | ') +
+        (failed.length ? '\nfailed parts: ' + failed.join(', ') : '') + (FLAGS.safe ? '\nSAFE MODE' : '');
     },
   };
 }

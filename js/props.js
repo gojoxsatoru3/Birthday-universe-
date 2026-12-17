@@ -249,3 +249,80 @@ export function createMagicCircle(radius, texture, color = 0xffffff) {
   };
   return { mesh, update };
 }
+
+/* =========================================================
+   TREASURE CHEST: wood body, iron bands, gold lock, a lid that really opens
+   ========================================================= */
+export function createChest(envMap) {
+  const group = new THREE.Group();
+  const r = rng(12);
+  const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
+  const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7 });
+  if (envMap) { metal.envMap = envMap; metal.envMapIntensity = 1.4; }
+  const body = merge([
+    paint(xf(box(2.8, 1.3, 1.8, 2), { y: 0.65 }), 0x5b3b25, 0.2, r),
+    paint(xf(box(2.9, 0.18, 1.9, 2), { y: 0.09 }), 0x2f2b30, 0.1, r),
+    paint(xf(box(0.22, 1.34, 1.92, 2), { x: -1.05, y: 0.67 }), 0x34333b, 0.1, r),
+    paint(xf(box(0.22, 1.34, 1.92, 2), { x: 1.05, y: 0.67 }), 0x34333b, 0.1, r),
+  ]);
+  group.add(new THREE.Mesh(body, wood));
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 1.3, -0.9);
+  const lidGeo = new THREE.CylinderGeometry(0.92, 0.92, 2.8, 16, 1, false, 0, Math.PI);
+  xf(lidGeo, { rz: Math.PI / 2 });
+  const lid = new THREE.Mesh(paint(lidGeo, 0x5b3b25, 0.15, r), wood);
+  lid.position.z = 0.9;
+  lidPivot.add(lid);
+  [-1.05, 1.05].forEach((x) => {
+    const band = new THREE.CylinderGeometry(0.95, 0.95, 0.22, 16, 1, false, 0, Math.PI);
+    xf(band, { rz: Math.PI / 2 });
+    const bm = new THREE.Mesh(paint(band, 0x34333b, 0.1, r), metal);
+    bm.position.set(x, 0, 0.9);
+    lidPivot.add(bm);
+  });
+  const lock = new THREE.Mesh(merge([paint(xf(box(0.34, 0.42, 0.14, 1), { y: -0.05, z: 1.8 }), 0xe0b85c, 0.1, r)]), metal);
+  lidPivot.add(lock);
+  group.add(lidPivot);
+  const glow = new THREE.Mesh(
+    new THREE.ConeGeometry(1.0, 7, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })
+  );
+  glow.position.y = 4.8;
+  group.add(glow);
+  let openF = 0;
+  return {
+    group,
+    get openAmount() { return openF; },
+    open(f) {
+      openF = f;
+      lidPivot.rotation.x = -f * 1.95;
+      glow.material.opacity = Math.max(0, f - 0.25) * 0.22;
+    },
+  };
+}
+
+/* =========================================================
+   HERO BOOK: a big open book whose pages can turn
+   ========================================================= */
+export function createHeroBook() {
+  const group = new THREE.Group();
+  const r = rng(19);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+  const base = merge([
+    paint(xf(box(1.9, 0.12, 2.4, 3)), 0x1f3f66, 0.1, r),
+    paint(xf(box(0.9, 0.2, 2.1, 3), { x: -0.46, y: 0.17, rz: 0.26 }), 0xf0e6cf, 0.1, r),
+    paint(xf(box(0.9, 0.2, 2.1, 3), { x: 0.46, y: 0.17, rz: -0.26 }), 0xf3ead6, 0.1, r),
+    paint(xf(box(0.16, 0.22, 2.4, 3), { y: 0.06 }), 0xc9a24a, 0.1, r),
+  ]);
+  group.add(new THREE.Mesh(base, mat));
+  const pivot = new THREE.Group();
+  pivot.position.set(0, 0.24, 0);
+  const page = new THREE.Mesh(merge([paint(xf(box(0.9, 0.025, 2.05, 2), { x: 0.45 }), 0xf6eed9, 0.05, r)]), mat);
+  pivot.add(page);
+  group.add(pivot);
+  group.scale.setScalar(3.4);
+  return {
+    group,
+    flip(f) { pivot.rotation.z = -0.26 + f * (Math.PI + 0.52); },
+  };
+}

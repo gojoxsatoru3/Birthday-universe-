@@ -72,7 +72,7 @@ function getPineGeometry() {
 }
 
 let rockGeo = null;
-function getRockGeometry() {
+export function getRockGeometry() {
   if (rockGeo) return rockGeo;
   const g = new THREE.IcosahedronGeometry(1, 1);
   const pos = g.getAttribute('position');
@@ -249,47 +249,40 @@ export function createIsland(o) {
   };
   const topY = topH(0, 0, 0, rimR(0));
 
-  /* --- forest: pines, broadleaf trees, cypresses and flowering bushes --- */
+  /* --- place the island in the world, and plant its vegetation in the shared forest (flora.js) --- */
+  const org = o.position || new THREE.Vector3(0, topY, 0);
+  const ox = org.x, oy = org.y - topY, oz = org.z;
+  group.position.set(ox, oy, oz);
+  const flora = o.flora;
   const treeN = Math.floor(o.trees || 0);
-  const scatter = (geo, mat, n, lo, hi, scaleFn, tintFn) => {
-    if (n < 1) return;
-    const mesh = instanced(geo, mat, n);
-    mesh.castShadow = !!o.castShadow;
+  if (flora && treeN > 0) {
     const ex = o.exclude || [];
-    let placed = 0, tries = 0;
-    while (placed < n && tries < n * 30) {
-      tries++;
-      const th = rand() * TAU, rim = rimR(th);
-      const rr = rim * (lo + (hi - lo) * Math.sqrt(rand()));
-      const x = Math.cos(th) * rr, z = Math.sin(th) * rr;
-      if (ex.some((e) => Math.hypot(x - e.x, z - e.z) < e.r)) continue;
-      const y = heightAt(x, z);
-      if (y === null) continue;
-      const sc = scaleFn() * (o.treeScale || 1);
-      dummy.position.set(x, y - 0.1, z);
-      dummy.rotation.set((rand() - 0.5) * 0.08, rand() * TAU, (rand() - 0.5) * 0.08);
-      dummy.scale.set(sc, sc * (0.9 + rand() * 0.4), sc);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(placed, dummy.matrix);
-      tintFn(placed, mesh);
-      placed++;
+    const mix = o.mix || { oak: 3, pine: 3, birch: 1.5, gnarl: 1, spirit: 0.35 };
+    const sizeOf = { oak1: 1.0, oak2: 1.0, pine: 1.1, gnarl: 0.95, birch: 1.0, spirit: 0.95 };
+    const spot = (lo, hi) => {
+      for (let t = 0; t < 30; t++) {
+        const th = rand() * TAU, rim = rimR(th);
+        const rr = rim * (lo + (hi - lo) * Math.sqrt(rand()));
+        const x = Math.cos(th) * rr, z = Math.sin(th) * rr;
+        if (ex.some((e) => Math.hypot(x - e.x, z - e.z) < e.r)) continue;
+        const y = heightAt(x, z);
+        if (y !== null) return [x, y, z];
+      }
+      return null;
+    };
+    for (let i = 0; i < treeN; i++) {
+      const p = spot(0.2, 0.93);
+      if (!p) continue;
+      const sp = flora.speciesFor(rand, mix);
+      flora.place(sp, ox + p[0], oy + p[1] - 0.1, oz + p[2], (0.7 + rand() * 0.8) * (sizeOf[sp] || 1) * (o.treeScale || 1), rand() * TAU);
     }
-    mesh.count = placed;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    group.add(mesh);
-  };
-  if (treeN > 0) {
-    const tint = (i, mesh) => { const g = 0.78 + rand() * 0.4; mesh.setColorAt(i, c.setRGB(g * (rand() < 0.12 ? 0.6 : 1), g, g * (rand() < 0.12 ? 1.4 : 1))); };
-    if (o.merged) {
-      /* small islands: just two kinds of tree, to keep the number of draw calls low */
-      scatter(getPineGeometry(), o.mats.tree, Math.ceil(treeN * 0.6), 0.22, 0.92, () => 0.75 + rand() * 0.9, tint);
-      scatter(getBroadleafGeometry(), o.mats.tree, Math.floor(treeN * 0.4), 0.2, 0.9, () => 0.8 + rand() * 0.8, tint);
-    } else {
-      scatter(getPineGeometry(), o.mats.tree, Math.ceil(treeN * 0.5), 0.22, 0.92, () => 0.75 + rand() * 0.9, tint);
-      scatter(getBroadleafGeometry(), o.mats.tree, Math.floor(treeN * 0.25), 0.2, 0.9, () => 0.8 + rand() * 0.8, tint);
-      scatter(getCypressGeometry(), o.mats.tree, Math.floor(treeN * 0.15), 0.25, 0.9, () => 0.8 + rand() * 0.7, tint);
-      if (treeN >= 8) scatter(getBushGeometry(), o.mats.tree, Math.floor(treeN * 0.6), 0.2, 0.95, () => 0.7 + rand() * 0.8, tint);
+    for (let i = 0; i < Math.floor(treeN * 0.7); i++) {
+      const p = spot(0.15, 0.95);
+      if (p) flora.place('bush', ox + p[0], oy + p[1] - 0.05, oz + p[2], 0.7 + rand() * 0.8, rand() * TAU);
+    }
+    for (let i = 0; i < Math.floor(o.grass || 0); i++) {
+      const p = spot(0.05, 0.96);
+      if (p) flora.place('grass', ox + p[0], oy + p[1], oz + p[2], 0.8 + rand() * 0.9, rand() * TAU);
     }
   }
 
@@ -372,7 +365,7 @@ export function createIsland(o) {
     return new THREE.Vector3(bp[idx * 3], bp[idx * 3 + 1], bp[idx * 3 + 2]);
   };
 
-  return { group, heightAt, rimR, topY, radius: R, depth: D, bodyPoint };
+  return { group, heightAt, rimR, topY, radius: R, depth: D, bodyPoint, origin: new THREE.Vector3(ox, oy, oz) };
 }
 
 /* =========================================================

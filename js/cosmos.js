@@ -148,10 +148,12 @@ export function createPlanets(textures, quality) {
     { kind: 'ice', pos: [-60, 230, -980], r: 52, atmo: 0x8fd0ff, tilt: 0.3 },
   ];
   const spinners = [];
+  const bodies = [];
   specs.forEach((s) => {
     const holder = new THREE.Group();
     holder.position.set(s.pos[0], s.pos[1], s.pos[2]);
     holder.rotation.z = s.tilt;
+    bodies.push({ name: s.kind, pos: new THREE.Vector3(s.pos[0], s.pos[1], s.pos[2]), r: s.r });
     const tex = textures[s.kind];
     const planet = new THREE.Mesh(
       new THREE.SphereGeometry(s.r, seg, seg / 2),
@@ -184,7 +186,7 @@ export function createPlanets(textures, quality) {
     }
     group.add(holder);
   });
-  return { group, update: (dt) => spinners.forEach((m, i) => { m.rotation.y += dt * (0.004 + i * 0.002); }) };
+  return { group, bodies, update: (dt) => spinners.forEach((m, i) => { m.rotation.y += dt * (0.004 + i * 0.002); }) };
 }
 
 /* =========================================================
