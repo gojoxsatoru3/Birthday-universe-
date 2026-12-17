@@ -12,15 +12,38 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
 
-  <!-- Our own styles -->
-  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/base.css?v=5" />
 
-  <!-- Three.js (free, MIT licence), loaded from the jsDelivr CDN with a fixed version -->
+  <!-- Three.js (free, MIT licence) from the jsDelivr CDN, fixed version.
+       The "./js/..." lines force the browser to fetch the NEW copy of every file.
+       When you upload new files later, change every ?v=5 to ?v=6 (here and in the
+       two lines with src= / href=) so nobody sees an old remembered copy. -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+        "./js/audio.js": "./js/audio.js?v=5",
+        "./js/camera.js": "./js/camera.js?v=5",
+        "./js/castle.js": "./js/castle.js?v=5",
+        "./js/content.js": "./js/content.js?v=5",
+        "./js/controls.js": "./js/controls.js?v=5",
+        "./js/cosmos.js": "./js/cosmos.js?v=5",
+        "./js/crystals.js": "./js/crystals.js?v=5",
+        "./js/effects.js": "./js/effects.js?v=5",
+        "./js/flora.js": "./js/flora.js?v=5",
+        "./js/geo.js": "./js/geo.js?v=5",
+        "./js/gojo.js": "./js/gojo.js?v=5",
+        "./js/interact.js": "./js/interact.js?v=5",
+        "./js/islands.js": "./js/islands.js?v=5",
+        "./js/materials.js": "./js/materials.js?v=5",
+        "./js/poses.js": "./js/poses.js?v=5",
+        "./js/portal.js": "./js/portal.js?v=5",
+        "./js/post.js": "./js/post.js?v=5",
+        "./js/props.js": "./js/props.js?v=5",
+        "./js/textures.js": "./js/textures.js?v=5",
+        "./js/ui.js": "./js/ui.js?v=5",
+        "./js/universe.js": "./js/universe.js?v=5"
       }
     }
   </script>
@@ -34,24 +57,83 @@
       <h1 class="loader-title">Birthday Universe</h1>
       <div class="loader-bar"><span id="loader-fill"></span></div>
       <p id="loader-status">Opening the universe…</p>
+      <p class="build-label">page build v5-cinematic</p>
     </div>
   </div>
 
   <!-- The 3D world is drawn here -->
   <canvas id="universe" aria-hidden="true"></canvas>
-
-  <!-- Soft dark edges for a cinematic look -->
   <div class="vignette" aria-hidden="true"></div>
 
-  <!-- Small top bar with scroll progress -->
+  <!-- Top bar: chapter name, music, settings -->
   <header class="hud">
     <span class="hud-brand">Birthday Universe</span>
     <span class="hud-chapter" id="hud-chapter">I · The Universe Awakens</span>
+    <nav class="hud-tools" aria-label="Site controls">
+      <span id="nav-pages"></span>
+      <button id="btn-music" class="tool" type="button" aria-label="Music on or off" aria-pressed="false" title="Play music">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/></svg>
+        <span class="tool-state" aria-hidden="true"></span>
+      </button>
+      <span class="volume">
+        <button id="btn-mute" class="tool" type="button" aria-label="Mute or unmute" title="Mute">
+          <svg class="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <input id="vol" type="range" min="0" max="100" value="50" aria-label="Volume" />
+      </span>
+      <button id="btn-settings" class="tool" type="button" aria-label="Settings" aria-expanded="false" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </nav>
     <div class="hud-progress"><span id="hud-progress-fill"></span></div>
   </header>
 
-  <!-- The scrolling journey: 9 areas of ONE connected universe.
-       The camera flies forward as you scroll. These sections only hold the words. -->
+  <p id="music-hint" class="music-hint" aria-hidden="true">Tap ♪ to turn the music on</p>
+
+  <!-- Settings panel -->
+  <section id="settings" class="settings" aria-label="Settings">
+    <h2>Settings</h2>
+    <label for="set-quality">Graphics quality</label>
+    <select id="set-quality">
+      <option value="auto">Automatic</option>
+      <option value="low">Low (fastest)</option>
+      <option value="medium">Medium</option>
+      <option value="high">High (best looking)</option>
+    </select>
+    <label class="check"><input id="set-return" type="checkbox" checked /> Return the camera to the story automatically</label>
+    <p id="set-info" class="small"></p>
+    <p id="build-info" class="small"></p>
+    <p class="small">Changing quality reloads the page.</p>
+  </section>
+
+  <!-- Camera controls -->
+  <button id="cam-toggle" class="cam-toggle" type="button" aria-label="Camera controls" aria-expanded="false" title="Camera controls">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+  </button>
+  <div id="cam-panel" class="cam-panel" role="group" aria-label="Camera controls">
+    <button id="cam-up" class="cbtn up" type="button" aria-label="Look up" title="Look up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="cam-left" class="cbtn left" type="button" aria-label="Turn left" title="Turn left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="cam-reset" class="cbtn reset" type="button" aria-label="Back to the cinematic view" title="Back to the cinematic view"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 107-7H8m0 0l3-3M8 5l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="cam-right" class="cbtn right" type="button" aria-label="Turn right" title="Turn right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="cam-down" class="cbtn down" type="button" aria-label="Look down" title="Look down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="cam-in" class="cbtn zin" type="button" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <button id="cam-out" class="cbtn zout" type="button" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <button id="cam-gojo" class="cbtn gojo" type="button" aria-label="Look at Gojo" title="Look at Gojo"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <p class="cam-help">Drag sideways to look around. Pinch to zoom.</p>
+  </div>
+
+  <!-- Discovery card (shown when a special object is tapped) -->
+  <div id="card" class="card" role="dialog" aria-live="polite" aria-hidden="true">
+    <div class="card-box">
+      <button id="card-close" class="card-close" type="button" aria-label="Close">×</button>
+      <h3 id="card-title"></h3>
+      <p id="card-text"></p>
+    </div>
+  </div>
+  <div id="counter" class="counter" aria-live="polite"></div>
+
+  <!-- The scrolling journey: 9 areas of ONE connected universe. -->
   <main id="journey">
 
     <section class="chapter" data-index="0" data-title="I · The Universe Awakens">
@@ -83,7 +165,7 @@
       <div class="chapter-text right">
         <p class="eyebrow">Chapter IV</p>
         <h2>Structures in the Sky</h2>
-        <p>Far castles, glowing towers and waterfalls that fall into nothing.</p>
+        <p>A dark citadel, glowing windows, and waterfalls that fall into nothing.</p>
       </div>
     </section>
 
@@ -91,7 +173,7 @@
       <div class="chapter-text">
         <p class="eyebrow">Chapter V</p>
         <h2>Memories</h2>
-        <p>Little moments, floating in the light.</p>
+        <p>Beside the waterfall, a quiet place to sit and remember.</p>
       </div>
     </section>
 
@@ -99,7 +181,7 @@
       <div class="chapter-text right">
         <p class="eyebrow">Chapter VI</p>
         <h2>Play</h2>
-        <p>Stars to find, crystals to catch, and a gift that wants to be opened.</p>
+        <p>Crystals to find, and a gift that wants to be opened.</p>
       </div>
     </section>
 
@@ -133,16 +215,12 @@
     <p class="noscript">This website needs JavaScript to show the 3D universe. Please turn JavaScript on.</p>
   </noscript>
 
-  <!-- Shows a clear message on screen if something goes wrong (helps beginners).
-       The "true" makes it also catch missing-file errors. -->
+  <!-- Shows a clear message on screen if something goes wrong. -->
   <script>
     (function () {
       function show(msg) {
         var el = document.getElementById('loader-status');
-        if (el) {
-          el.textContent = msg;
-          el.style.color = '#ff6b81';
-        }
+        if (el) { el.textContent = msg; el.style.color = '#ff6b81'; }
       }
       window.addEventListener('error', function (e) {
         var where = e.target && (e.target.src || e.target.href);
@@ -160,11 +238,10 @@
             el.textContent = 'Still loading… If this stays here, a file may be missing, or the connection is slow.';
           }
         }
-      }, 12000);
+      }, 15000);
     })();
   </script>
 
-  <!-- Our main program -->
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>
