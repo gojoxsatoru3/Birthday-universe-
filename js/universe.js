@@ -267,46 +267,7 @@ function createBirthdayDisplay() {
     [1.0, 0.3, 1.8]
   ];
 
-  giftPositions.forEach((p, i) => {
-    const gift = new THREE.Group();
-    const material = new THREE.MeshStandardMaterial({
-      color: giftColors[i],
-      roughness: 0.65
-    });
 
-    const boxMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 0.6, 0.65),
-      material
-    );
-    gift.add(boxMesh);
-
-    const ribbon = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.63, 0.68),
-      goldMat
-    );
-    gift.add(ribbon);
-
-    const ribbonTop = new THREE.Mesh(
-      new THREE.BoxGeometry(0.68, 0.12, 0.12),
-      goldMat
-    );
-    ribbonTop.position.y = 0.02;
-    gift.add(ribbonTop);
-
-    gift.position.set(...p);
-    gift.rotation.y = i * 0.65;
-    group.add(gift);
-  });
-
-  group.traverse((obj) => {
-    if (obj.isMesh) {
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-    }
-  });
-
-  return group;
-}
 
 export async function createUniverse({ scene, camera, renderer, quality, onStep, controls, audio }) {
   const d = quality.density;
