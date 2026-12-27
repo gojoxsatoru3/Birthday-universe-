@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Birthday Universe - file check</title>
+<style>
+ body{margin:0;padding:20px;background:#05061a;color:#eaf2ff;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+ h1{font-size:1.3rem;margin:0 0 4px} p{color:#b9c6e6;margin:6px 0} .box{max-width:760px;margin:0 auto}
+ #verdict{margin:16px 0;padding:14px 16px;border-radius:12px;border:1px solid #38406e;background:#0e1340;font-size:1.05rem}
+ #verdict.good{border-color:#3ddc97;background:#0c2a22} #verdict.warn{border-color:#ffb454;background:#2a2008} #verdict.bad{border-color:#ff5d73;background:#2a0c14}
+ table{width:100%;border-collapse:collapse;margin-top:10px} td,th{padding:7px 8px;border-bottom:1px solid #1d2350;text-align:left;font-size:.92rem}
+ .ok{color:#3ddc97}.old{color:#ffb454}.bad{color:#ff5d73}.same{color:#8fa0d0}
+ button{margin-top:10px;padding:10px 16px;border-radius:10px;border:1px solid #4cc9ff;background:#0e1d4a;color:#eaf2ff;font-size:1rem}
+</style></head><body><div class="box">
+<h1>Birthday Universe: file check</h1>
+<p>This page downloads every JavaScript file from your website and compares it with the files I made. It changes nothing.</p>
+<div id="verdict">Checking…</div>
+<table id="rows"><thead><tr><th>File</th><th>Result</th></tr></thead><tbody></tbody></table>
+<p id="page-check"></p>
+<button id="again" type="button">Check again</button>
+<p>If you just uploaded files, wait about 10 minutes and press the button again: GitHub can keep serving the old copy for a few minutes.</p>
+</div>
+<script>
+/* SHA-256 fingerprints of every file: v5 = the previous delivery, v6 = Phase 1.
+   Two fingerprints per file: exact bytes, and a version that ignores line-ending and trailing-space differences
+   (the GitHub web editor can change those without changing the code). */
+var FILES = {
+ "audio.js": {
+  "v5": [
+   "1aed3ea5905558d9336e6b1b5354653341ed5efae02b2bc198833b3669124064",
+   "4b41f5385abb84def66222a5aaa084965b28904527d61f0b3079b2b8e6e20932"
+  ],
+  "v6": [
+   "1aed3ea5905558d9336e6b1b5354653341ed5efae02b2bc198833b3669124064",
+   "4b41f5385abb84def66222a5aaa084965b28904527d61f0b3079b2b8e6e20932"
+  ]
+ },
+ "camera.js": {
+  "v5": [
+   "53ddc6264720334faf980084c552df7181b11f4792bb3863dcc6c703383018aa",
+   "03fc8df650570f4ded7dac23cbe5bf260551a514b65eb04a046147807b3828f1"
+  ],
+  "v6": [
+   "002d5d6e3f311fe19908208cc566e118d5e8d16199e49b3d55bd1e1bb8b62842",
+   "7a1f9b37b5e438c950f65f96df99329f51e259ee395ca8ccb3bf693d58280a65"
+  ]
+ },
+ "castle.js": {
+  "v5": [
+   "f6ce77e3259ee2343340ef9075870f2aabcef02b940e763be478af873e34ccb4",
+   "14f7346e701927c37fd2dc5396bbeac3ebc29ffe06bb03df7e67bf9858cb1d51"
+  ],
+  "v6": [
+   "f6ce77e3259ee2343340ef9075870f2aabcef02b940e763be478af873e34ccb4",
+   "14f7346e701927c37fd2dc5396bbeac3ebc29ffe06bb03df7e67bf9858cb1d51"
+  ]
+ },
+ "content.js": {
+  "v5": [
+   "ae5ee1877493107532508126c52bab5adf00017ca9ed35fc7406d42dbb79e56a",
+   "8d4b1abf189e28f1cbe886d28c9bd7f165065744a6ff84654876e6c687eafeee"
+  ],
+  "v6": [
+   "33f1584f8d1f1762c77708dddcea07694e1b47dd65716638e03e7db2318089c4",
+   "5bbe6a23fca3f2ecfe0a4081a03d57dce8d3446097e86050b439c1402932c74b"
+  ]
+ },
+ "controls.js": {
+  "v5": [
+   "7f6f5dfd45de5f6be1a5c60f0140a8341e0b3ac3fca77d1658c0b0cfab59b6b9",
+   "c139eca00da66cc7e4a44891da8cba01298d372fceff757ba333641ea8cbb8a1"
+  ],
+  "v6": [
+   "7f6f5dfd45de5f6be1a5c60f0140a8341e0b3ac3fca77d1658c0b0cfab59b6b9",
+   "c139eca00da66cc7e4a44891da8cba01298d372fceff757ba333641ea8cbb8a1"
+  ]
+ },
+ "cosmos.js": {
+  "v5": [
+   "2489ddc97d846869835c0fdc5653d020ef485709d672d0427d493bfc3d07127a",
+   "8f6c97bb52fe7d10374d92db78a74746d6c6a317fef031c763d47b43933f4b35"
+  ],
+  "v6": [
+   "2489ddc97d846869835c0fdc5653d020ef485709d672d0427d493bfc3d07127a",
+   "8f6c97bb52fe7d10374d92db78a74746d6c6a317fef031c763d47b43933f4b35"
+  ]
+ },
+ "crystals.js": {
+  "v5": [
+   "27e787136ab9c54a4377e2c7b5e97e923ec23fc9a11cba4a0925f2aeaf429775",
+   "37b302929bfa96daf01ed9ab2b85b72a1857fc14cd84fe2ffea2f6c03db8998d"
+  ],
+  "v6": [
+   "27e787136ab9c54a4377e2c7b5e97e923ec23fc9a11cba4a0925f2aeaf429775",
+   "37b302929bfa96daf01ed9ab2b85b72a1857fc14cd84fe2ffea2f6c03db8998d"
+  ]
+ },
+ "effects.js": {
+  "v5": [
+   "c4ef0f81c096aa1445b01c703bbe8940f5a48bf78df8b545dfa98512e6482d4e",
+   "2ef4666aa01fc1d57efd434693121faa24c78cf5d5de0bc5a92fe36e2b0b12b2"
+  ],
+  "v6": [
+   "c4ef0f81c096aa1445b01c703bbe8940f5a48bf78df8b545dfa98512e6482d4e",
+   "2ef4666aa01fc1d57efd434693121faa24c78cf5d5de0bc5a92fe36e2b0b12b2"
+  ]
+ },
+ "flora.js": {
+  "v5": [
+   "2f330febfb3fdee6ba5e38e8009bfe1fcf975ce51335b45fe0bc38f1933ff4f6",
+   "9640b52b7c9a610520a381272e8cf440113259f0be2a2344b0b6ddf2e2fff0c0"
+  ],
+  "v6": [
+   "2f330febfb3fdee6ba5e38e8009bfe1fcf975ce51335b45fe0bc38f1933ff4f6",
+   "9640b52b7c9a610520a381272e8cf440113259f0be2a2344b0b6ddf2e2fff0c0"
+  ]
+ },
+ "geo.js": {
+  "v5": [
+   "a2cbf66234e1d4e81930d7473e64719e69281c78039e91172380e174291ceed6",
+   "134ef14b50bb229fff7bb3a485c3300d11ea396c8931ba1ba8ade2e0591c0ef8"
+  ],
+  "v6": [
+   "a2cbf66234e1d4e81930d7473e64719e69281c78039e91172380e174291ceed6",
+   "134ef14b50bb229fff7bb3a485c3300d11ea396c8931ba1ba8ade2e0591c0ef8"
+  ]
+ },
+ "gojo.js": {
+  "v5": [
+   "b898cb706fa5a53d17efefaececc73b413778c55f7090b19d40720fd9fc4bef2",
+   "4a2c83ee4fdeeb30f1708653283cc0db25a3ed7ae5907c0ddf5e3ab8a0547a77"
+  ],
+  "v6": [
+   "72a7e7f80ef38281c1cbe096cf19df7adc0844d8e3fb1629271b3d8f711a37b9",
+   "6fd07bab469e26575eeb47c7069fc6870303dff388a6843cddd16d8d02efa00a"
+  ]
+ },
+ "interact.js": {
+  "v5": [
+   "346af70218d411591ce0cd97b38d0d5806d1cdf8f77ff451d28500a7906da03f",
+   "2b49058d5ad0c80fbb59c7cd6ed5991f9609641bb37647ae37144e1486f59b50"
+  ],
+  "v6": [
+   "346af70218d411591ce0cd97b38d0d5806d1cdf8f77ff451d28500a7906da03f",
+   "2b49058d5ad0c80fbb59c7cd6ed5991f9609641bb37647ae37144e1486f59b50"
+  ]
+ },
+ "islands.js": {
+  "v5": [
+   "5cd8c405ca33c12d3b86b44aa1c0dae611b3de28ea6192e30f3c59f3593dd567",
+   "4fc485f23d4a0221af6248d7f23ccad18603cc01ba89b45b4e3ce83811b52a94"
+  ],
+  "v6": [
+   "5cd8c405ca33c12d3b86b44aa1c0dae611b3de28ea6192e30f3c59f3593dd567",
+   "4fc485f23d4a0221af6248d7f23ccad18603cc01ba89b45b4e3ce83811b52a94"
+  ]
+ },
+ "main.js": {
+  "v5": [
+   "c6a4079a6aa0aef19b4bd5875ba5509648d911cf16b8c8b13c8e5b9dd9d6343d",
+   "4c6e948c1df17fea31560900541eeadae99ea90e42b076a2062e1261590e8a17"
+  ],
+  "v6": [
+   "3bcc71272bba8e0715361b5633359377520ae267a2842b8b371120c3613a8fb1",
+   "71ab51d2762ddb84832261c3a303af5d542c0092d6a824041b8c30b1e63f902e"
+  ]
+ },
+ "materials.js": {
+  "v5": [
+   "a369327b6d76593c0111a74165609c65a12c2483484ff2e9bbc716cfc51688c0",
+   "6e117ddab0fb6cdd8fc00b1b7806c8e244d3b4c0c61a37dd40aad0e959e65def"
+  ],
+  "v6": [
+   "a369327b6d76593c0111a74165609c65a12c2483484ff2e9bbc716cfc51688c0",
+   "6e117ddab0fb6cdd8fc00b1b7806c8e244d3b4c0c61a37dd40aad0e959e65def"
+  ]
+ },
+ "portal.js": {
+  "v5": [
+   "fffa6e88b95bf997bc5e02b5403cec3446ea8b09206604d8d3a0ac8f25c82bb6",
+   "77935370fb79bf98d4a4912513743b205f6c5be4d36f2f85bb3f0f1279a4ebdb"
+  ],
+  "v6": [
+   "fffa6e88b95bf997bc5e02b5403cec3446ea8b09206604d8d3a0ac8f25c82bb6",
+   "77935370fb79bf98d4a4912513743b205f6c5be4d36f2f85bb3f0f1279a4ebdb"
+  ]
+ },
+ "poses.js": {
+  "v5": [
+   "becfc50a0309fee988741903119b487d08e1b21c7c58acc258284e8b7b7e5c66",
+   "d964701c2cd2c3051bde47ba90f6a74989f3d900e6ede5f36911db7b428fc7fc"
+  ],
+  "v6": [
+   "250d50615d03733b2e5c83ea3c5f3448728f07e82d66b0b87e0fc18890b938ef",
+   "431feb2059870c002a9325f5fa9304dc7908d777bcc896fad4f924b9932097e1"
+  ]
+ },
+ "post.js": {
+  "v5": [
+   "ca2bdb23200adb6b5cf1a8db229b24bb43b69c72ee7078f22efed66f8f940ed2",
+   "9f4a318c00224137a5373d25e594015cb3dcd2d2d2cf5465d32e0d561fc3daec"
+  ],
+  "v6": [
+   "ca2bdb23200adb6b5cf1a8db229b24bb43b69c72ee7078f22efed66f8f940ed2",
+   "9f4a318c00224137a5373d25e594015cb3dcd2d2d2cf5465d32e0d561fc3daec"
+  ]
+ },
+ "props.js": {
+  "v5": [
+   "6665bdc2a13a866028853135fe00b25481fa7666d387925fd9fc0dbc05e71895",
+   "f2958c7c77536ff731ccfa7d692f4a01188069c4d90119de3ec05f7021c1129f"
+  ],
+  "v6": [
+   "6665bdc2a13a866028853135fe00b25481fa7666d387925fd9fc0dbc05e71895",
+   "f2958c7c77536ff731ccfa7d692f4a01188069c4d90119de3ec05f7021c1129f"
+  ]
+ },
+ "textures.js": {
+  "v5": [
+   "41f98678ea19e2a0c1e2fe70c46770749b73589df33a7436b6004f94235e82e3",
+   "e8fa7c9a8439de317bef517f348d912e48582320ee832961b17e917fd13f51bf"
+  ],
+  "v6": [
+   "41f98678ea19e2a0c1e2fe70c46770749b73589df33a7436b6004f94235e82e3",
+   "e8fa7c9a8439de317bef517f348d912e48582320ee832961b17e917fd13f51bf"
+  ]
+ },
+ "ui.js": {
+  "v5": [
+   "4c16a77b96dcba3876ba7afe3a73430f44fb098d6f47111759709d18151b2fb6",
+   "3f225920aaa555a3c5246765d393b05f441d2b66bfc1303d0facd4b29ca1b315"
+  ],
+  "v6": [
+   "b6846efd9daf2c1fb836b3e10a0a7e82c4cc4925a4f481138c93275b87c163d9",
+   "58897854aa2dd721024c6b88f2bb3e83659d6d3f8e709594521ea41cc39b2cae"
+  ]
+ },
+ "universe.js": {
+  "v5": [
+   "f25319010ef5fdc21df0e7997e4a9b2e0fa017515e739883dccd1a4dcc98c858",
+   "c9f36b33f44d611b558da11e8db5a59b3697faf7ace9d3ec563ee6f1563ea244"
+  ],
+  "v6": [
+   "f7c998ac0175e076cab58bf52209f3d2885a1c10349086af16260ecb0221d3b4",
+   "4d16388225036bda8ff633b745a15e0824980b6739f245db138ad0c38064e9ca"
+  ]
+ }
+};
+var EXPECTED_HTML_MARK = 'page build v6-phase1';
+
+async function sha(buf) {
+  var h = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(h)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+}
+function normalise(text) { return text.replace(/\r\n/g, '\n').replace(/\s+$/, ''); }
+
+async function checkOne(name, fetchFn) {
+  try {
+    var r = await fetchFn('js/' + name + '?check=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return { name: name, state: 'missing', note: 'not found (HTTP ' + r.status + ')' };
+    var buf = await r.arrayBuffer();
+    var exact = await sha(buf);
+    var text = new TextDecoder().decode(buf);
+    var norm = await sha(new TextEncoder().encode(normalise(text)));
+    var f = FILES[name];
+    var is6 = exact === f.v6[0] || norm === f.v6[1];
+    var is5 = exact === f.v5[0] || norm === f.v5[1];
+    if (is6 && is5) return { name: name, state: 'same', note: 'matches (this file did not change between v5 and v6)' };
+    if (is6) return { name: name, state: 'v6', note: 'matches the NEW Phase 1 file' };
+    if (is5) return { name: name, state: 'v5', note: 'is still the OLD v5 file' };
+    return { name: name, state: 'different', note: 'is neither v5 nor v6 (edited or damaged?)' };
+  } catch (e) { return { name: name, state: 'missing', note: 'could not be downloaded: ' + e.message }; }
+}
+
+async function runChecks(fetchFn) {
+  var names = Object.keys(FILES);
+  var results = [];
+  for (var i = 0; i < names.length; i++) results.push(await checkOne(names[i], fetchFn));
+  var count = function (s) { return results.filter(function (r) { return r.state === s; }).length; };
+  var summary = { total: results.length, v6: count('v6'), same: count('same'), v5: count('v5'), different: count('different'), missing: count('missing') };
+  var verdict, level;
+  if (summary.v5 === 0 && summary.different === 0 && summary.missing === 0) { verdict = 'All ' + summary.total + ' JavaScript files match the Phase 1 (v6) files.'; level = 'good'; }
+  else if (summary.v6 === 0 && summary.different === 0 && summary.missing === 0) { verdict = 'All ' + summary.total + ' JavaScript files match the previous v5 files. Phase 1 is not uploaded yet.'; level = 'warn'; }
+  else { verdict = 'Mixed or unexpected result: ' + summary.v6 + ' new, ' + summary.v5 + ' old, ' + summary.different + ' different, ' + summary.missing + ' missing. Details below.'; level = 'bad'; }
+  return { results: results, summary: summary, verdict: verdict, level: level };
+}
+
+async function render() {
+  var out = await runChecks(function (u, o) { return fetch(u, o); });
+  var v = document.getElementById('verdict'); v.textContent = out.verdict; v.className = out.level;
+  var body = document.querySelector('#rows tbody'); body.innerHTML = '';
+  out.results.forEach(function (r) {
+    var tr = document.createElement('tr');
+    var cls = r.state === 'v6' ? 'ok' : r.state === 'same' ? 'same' : r.state === 'v5' ? 'old' : 'bad';
+    tr.innerHTML = '<td>' + r.name + '</td><td class="' + cls + '">' + r.note + '</td>';
+    body.appendChild(tr);
+  });
+  try {
+    var h = await (await fetch('index.html?check=' + Date.now(), { cache: 'no-store' })).text();
+    document.getElementById('page-check').textContent = 'index.html: ' + (h.indexOf(EXPECTED_HTML_MARK) >= 0 ? 'is the Phase 1 page (v6).' : 'is NOT the Phase 1 page (it does not contain "' + EXPECTED_HTML_MARK + '").');
+  } catch (e) { document.getElementById('page-check').textContent = 'index.html could not be checked.'; }
+}
+if (typeof document !== 'undefined' && document.getElementById('again')) {
+  document.getElementById('again').addEventListener('click', render);
+  render();
+}
+</script></body></html>
