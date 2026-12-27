@@ -1,13 +1,11 @@
+
 /* =========================================================
    BIRTHDAY UNIVERSE — js/poses.js
-   Deadline-safe emergency build. Procedural skeletal posing is disabled.
+   Deadline-safe stability build.
 
-   The original Gojo rig has limited deformation support. Earlier additive
-   per-frame rotations could accumulate on top of the animation mixer and
-   create unnatural arm/head positions. This module remains as a compatible
-   no-op so other project files can still import createPoseRig if needed.
-
-   Only animation clips embedded in Gojo.glb should move his skeleton.
+   Individual skeletal posing remains disabled.
+   Gojo's flying presentation is handled by the
+   parent tilt group in gojo.js.
    ========================================================= */
 
 export const LIMITS = Object.freeze({
@@ -22,6 +20,9 @@ export function createPoseRig(model, bones) {
   return {
     bones: Array.isArray(bones) ? bones : [],
     enabled: false,
-    apply() { /* intentionally disabled: imported GLB clips only */ },
+    apply() {
+      // Intentionally disabled.
+      // Never rotate Gojo's individual bones.
+    },
   };
 }
