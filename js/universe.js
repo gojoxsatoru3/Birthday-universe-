@@ -60,6 +60,127 @@ const ISLETS = [
 function shadowFlags(obj, cast, receive) {
   obj.traverse((m) => { if (m.isMesh) { m.castShadow = cast; m.receiveShadow = receive; } });
 }
+/* =========================================================
+   SMALL FLOATING BIRTHDAY DISPLAY
+   Cake, candle, cup and three little presents.
+   ========================================================= */
+function createBirthdayDisplay() {
+  const group = new THREE.Group();
+
+  const cakeMat = new THREE.MeshStandardMaterial({
+    color: 0x8c4c78, roughness: 0.72
+  });
+  const icingMat = new THREE.MeshStandardMaterial({
+    color: 0xffd8e5, roughness: 0.55
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xe9bd65, roughness: 0.35, metalness: 0.45
+  });
+  const candleMat = new THREE.MeshStandardMaterial({
+    color: 0x9edcff, roughness: 0.4
+  });
+  const flameMat = new THREE.MeshBasicMaterial({
+    color: 0xffb34d, toneMapped: false
+  });
+  const cupMat = new THREE.MeshStandardMaterial({
+    color: 0x4c9fe8, roughness: 0.3, metalness: 0.18
+  });
+
+  // Small birthday cake
+  const bottom = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.05, 1.12, 0.72, 32),
+    cakeMat
+  );
+  bottom.position.y = 0.38;
+  group.add(bottom);
+
+  const top = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.76, 0.82, 0.52, 32),
+    icingMat
+  );
+  top.position.y = 0.98;
+  group.add(top);
+
+  const icingRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.77, 0.09, 8, 32),
+    icingMat
+  );
+  icingRing.rotation.x = Math.PI / 2;
+  icingRing.position.y = 1.24;
+  group.add(icingRing);
+
+  // Candle and flame
+  const candle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.075, 0.075, 0.55, 12),
+    candleMat
+  );
+  candle.position.set(0, 1.75, 0);
+  group.add(candle);
+
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.13, 0.34, 10),
+    flameMat
+  );
+  flame.position.set(0, 2.19, 0);
+  group.add(flame);
+
+  // Blue cup
+  const cup = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.25, 0.48, 20, 1, true),
+    cupMat
+  );
+  cup.position.set(1.65, 0.27, 0.15);
+  group.add(cup);
+
+  const handle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.23, 0.065, 8, 20),
+    cupMat
+  );
+  handle.rotation.y = Math.PI / 2;
+  handle.position.set(1.96, 0.3, 0.15);
+  group.add(handle);
+
+  // Three small presents
+  const giftColors = [0x345fbd, 0xb34a67, 0x7352b5];
+  const giftPositions = [
+    [-1.65, 0.32, 0.25],
+    [-2.55, 0.25, -0.25],
+    [-1.95, 0.28, 1.15],
+  ];
+
+  giftPositions.forEach((p, i) => {
+    const gift = new THREE.Group();
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 0.58, 0.68),
+      new THREE.MeshStandardMaterial({
+        color: giftColors[i],
+        roughness: 0.48
+      })
+    );
+    body.position.y = 0.29;
+    gift.add(body);
+
+    const ribbon = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.6, 0.72),
+      goldMat
+    );
+    ribbon.position.y = 0.3;
+    gift.add(ribbon);
+
+    const ribbonCross = new THREE.Mesh(
+      new THREE.BoxGeometry(0.72, 0.6, 0.14),
+      goldMat
+    );
+    ribbonCross.position.y = 0.3;
+    gift.add(ribbonCross);
+
+    gift.position.set(p[0], p[1], p[2]);
+    group.add(gift);
+  });
+
+  return group;
+}
 function createBirthdayDisplay() {
   const group = new THREE.Group();
 
@@ -597,7 +718,20 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep,
     heroBook.group.rotation.y = 0.6;
     heroBook.group.rotation.x = -0.25;
     scene.add(heroBook.group);
-    addUpdater('hero book', (t) => { heroBook.group.position.y = 12 + Math.sin(t * 0.8) * 0.5; });
+    addUpdater('hero book', (t) => { heroBook.group.position.y = 12 + Math.sin(t * 0.8) * 0.5; });// Small birthday display floating beside the memory book
+const birthdayDisplay = createBirthdayDisplay();
+
+birthdayDisplay.position.set(-16, 9, -302);
+birthdayDisplay.rotation.y = -0.35;
+birthdayDisplay.scale.setScalar(0.85);
+
+shadowFlags(birthdayDisplay, true, true);
+scene.add(birthdayDisplay);
+
+addUpdater('birthday display', (t) => {
+  birthdayDisplay.position.y = 9 + Math.sin(t * 0.7 + 1) * 0.28;
+  birthdayDisplay.rotation.y = -0.35 + Math.sin(t * 0.25) * 0.035;
+});
   });
    // Small birthday display: cake, cup and wrapped presents
 const birthdayDisplay = createBirthdayDisplay();
