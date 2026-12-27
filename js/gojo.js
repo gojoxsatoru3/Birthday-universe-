@@ -304,11 +304,20 @@ export function createGojo(o) {
     speed += (inst - speed) * (1 - Math.exp(-dt * 6));
     prevPos.copy(root.position);
 
-    /* Stable emergency mode: no procedural body, arm, neck or head rotations.
-       The imported Idle and WalK clips are the only sources of skeletal motion. */
     const floating = mode === 'guide' || mode === 'hover';
     w.look = 0;
-    tilt.rotation.set(0, 0, 0);
+
+     // Gentle diagonal flying presentation.
+     // Rotates the whole character group, NOT individual bones.
+    if (floating) {
+      tilt.rotation.set(
+        0.12 + Math.sin(time * 0.8) * 0.015,
+        0,
+      Math.sin(time * 0.65) * 0.025
+     );
+     } else {
+     tilt.rotation.set(0, 0, 0);
+     }
 
     /* which way he faces: toward you; at the ledge, partly toward the waterfall */
     const faceCam = Math.atan2(camera.position.x - root.position.x, camera.position.z - root.position.z);
