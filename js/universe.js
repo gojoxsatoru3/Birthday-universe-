@@ -60,6 +60,132 @@ const ISLETS = [
 function shadowFlags(obj, cast, receive) {
   obj.traverse((m) => { if (m.isMesh) { m.castShadow = cast; m.receiveShadow = receive; } });
 }
+function createBirthdayDisplay() {
+  const group = new THREE.Group();
+
+  const cakeMat = new THREE.MeshStandardMaterial({
+    color: 0xf0b7c9,
+    roughness: 0.72
+  });
+  const icingMat = new THREE.MeshStandardMaterial({
+    color: 0xffe5ee,
+    roughness: 0.55
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xd9ad62,
+    metalness: 0.55,
+    roughness: 0.35
+  });
+  const cupMat = new THREE.MeshStandardMaterial({
+    color: 0x9bc9ed,
+    roughness: 0.3,
+    metalness: 0.12
+  });
+
+  // Small two-layer birthday cake
+  const bottom = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.25, 1.3, 0.75, 32),
+    cakeMat
+  );
+  bottom.position.y = 0.55;
+  group.add(bottom);
+
+  const top = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.95, 1.05, 0.35, 32),
+    icingMat
+  );
+  top.position.y = 1.08;
+  group.add(top);
+
+  // Icing decoration
+  const icingRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.88, 0.09, 8, 32),
+    icingMat
+  );
+  icingRing.rotation.x = Math.PI / 2;
+  icingRing.position.y = 1.27;
+  group.add(icingRing);
+
+  // One candle
+  const candle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.55, 10),
+    icingMat
+  );
+  candle.position.set(0, 1.55, 0);
+  group.add(candle);
+
+  const flame = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 12, 10),
+    new THREE.MeshBasicMaterial({ color: 0xffb64d })
+  );
+  flame.scale.set(0.7, 1.5, 0.7);
+  flame.position.set(0, 1.88, 0);
+  group.add(flame);
+
+  // Small cup beside the cake
+  const cup = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.25, 0.65, 24),
+    cupMat
+  );
+  cup.position.set(2.05, 0.55, 0.15);
+  group.add(cup);
+
+  const handle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.24, 0.065, 8, 20),
+    cupMat
+  );
+  handle.position.set(2.38, 0.6, 0.15);
+  handle.rotation.y = Math.PI / 2;
+  group.add(handle);
+
+  // Three small wrapped gifts
+  const giftColors = [0x8a78d8, 0xc85b78, 0x5a9fba];
+  const giftPositions = [
+    [-1.9, 0.35, 0.1],
+    [-2.7, 0.3, -0.8],
+    [1.0, 0.3, 1.8]
+  ];
+
+  giftPositions.forEach((p, i) => {
+    const gift = new THREE.Group();
+    const material = new THREE.MeshStandardMaterial({
+      color: giftColors[i],
+      roughness: 0.65
+    });
+
+    const boxMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.6, 0.65),
+      material
+    );
+    gift.add(boxMesh);
+
+    const ribbon = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.63, 0.68),
+      goldMat
+    );
+    gift.add(ribbon);
+
+    const ribbonTop = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 0.12, 0.12),
+      goldMat
+    );
+    ribbonTop.position.y = 0.02;
+    gift.add(ribbonTop);
+
+    gift.position.set(...p);
+    gift.rotation.y = i * 0.65;
+    group.add(gift);
+  });
+
+  group.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
+
+  return group;
+}
 
 export async function createUniverse({ scene, camera, renderer, quality, onStep, controls, audio }) {
   const d = quality.density;
@@ -473,6 +599,17 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep,
     scene.add(heroBook.group);
     addUpdater('hero book', (t) => { heroBook.group.position.y = 12 + Math.sin(t * 0.8) * 0.5; });
   });
+   // Small birthday display: cake, cup and wrapped presents
+const birthdayDisplay = createBirthdayDisplay();
+birthdayDisplay.position.set(-12, 8, -285);
+birthdayDisplay.rotation.y = -0.35;
+birthdayDisplay.scale.setScalar(0.85);
+scene.add(birthdayDisplay);
+
+addUpdater('birthday display', (t) => {
+  birthdayDisplay.position.y = 8 + Math.sin(t * 0.65) * 0.25;
+  birthdayDisplay.rotation.y = -0.35 + Math.sin(t * 0.25) * 0.035;
+});
 
   await safe('armillary', async () => {
     armA = createArmillary(7, envMap);
