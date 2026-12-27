@@ -12,38 +12,38 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/base.css?v=5" />
+  <link rel="stylesheet" href="css/base.css?v=6" />
 
   <!-- Three.js (free, MIT licence) from the jsDelivr CDN, fixed version.
        The "./js/..." lines force the browser to fetch the NEW copy of every file.
-       When you upload new files later, change every ?v=5 to ?v=6 (here and in the
+       When you upload new files later, change every ?v=6 to ?v=7 (here and in the
        two lines with src= / href=) so nobody sees an old remembered copy. -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-        "./js/audio.js": "./js/audio.js?v=5",
-        "./js/camera.js": "./js/camera.js?v=5",
-        "./js/castle.js": "./js/castle.js?v=5",
-        "./js/content.js": "./js/content.js?v=5",
-        "./js/controls.js": "./js/controls.js?v=5",
-        "./js/cosmos.js": "./js/cosmos.js?v=5",
-        "./js/crystals.js": "./js/crystals.js?v=5",
-        "./js/effects.js": "./js/effects.js?v=5",
-        "./js/flora.js": "./js/flora.js?v=5",
-        "./js/geo.js": "./js/geo.js?v=5",
-        "./js/gojo.js": "./js/gojo.js?v=5",
-        "./js/interact.js": "./js/interact.js?v=5",
-        "./js/islands.js": "./js/islands.js?v=5",
-        "./js/materials.js": "./js/materials.js?v=5",
-        "./js/poses.js": "./js/poses.js?v=5",
-        "./js/portal.js": "./js/portal.js?v=5",
-        "./js/post.js": "./js/post.js?v=5",
-        "./js/props.js": "./js/props.js?v=5",
-        "./js/textures.js": "./js/textures.js?v=5",
-        "./js/ui.js": "./js/ui.js?v=5",
-        "./js/universe.js": "./js/universe.js?v=5"
+        "./js/audio.js": "./js/audio.js?v=6",
+        "./js/camera.js": "./js/camera.js?v=6",
+        "./js/castle.js": "./js/castle.js?v=6",
+        "./js/content.js": "./js/content.js?v=6",
+        "./js/controls.js": "./js/controls.js?v=6",
+        "./js/cosmos.js": "./js/cosmos.js?v=6",
+        "./js/crystals.js": "./js/crystals.js?v=6",
+        "./js/effects.js": "./js/effects.js?v=6",
+        "./js/flora.js": "./js/flora.js?v=6",
+        "./js/geo.js": "./js/geo.js?v=6",
+        "./js/gojo.js": "./js/gojo.js?v=6",
+        "./js/interact.js": "./js/interact.js?v=6",
+        "./js/islands.js": "./js/islands.js?v=6",
+        "./js/materials.js": "./js/materials.js?v=6",
+        "./js/poses.js": "./js/poses.js?v=6",
+        "./js/portal.js": "./js/portal.js?v=6",
+        "./js/post.js": "./js/post.js?v=6",
+        "./js/props.js": "./js/props.js?v=6",
+        "./js/textures.js": "./js/textures.js?v=6",
+        "./js/ui.js": "./js/ui.js?v=6",
+        "./js/universe.js": "./js/universe.js?v=6"
       }
     }
   </script>
@@ -57,7 +57,7 @@
       <h1 class="loader-title">Birthday Universe</h1>
       <div class="loader-bar"><span id="loader-fill"></span></div>
       <p id="loader-status">Opening the universe…</p>
-      <p class="build-label">page build v5-cinematic</p>
+      <p class="build-label">page build v6-phase1</p>
     </div>
   </div>
 
@@ -101,6 +101,7 @@
       <option value="medium">Medium</option>
       <option value="high">High (best looking)</option>
     </select>
+    <label class="check"><input id="set-fx" type="checkbox" checked /> Gojo's red and blue particles (shortcut: P)</label>
     <label class="check"><input id="set-return" type="checkbox" checked /> Return the camera to the story automatically</label>
     <p id="set-info" class="small"></p>
     <p id="build-info" class="small"></p>
@@ -242,6 +243,6 @@
     })();
   </script>
 
-  <script type="module" src="js/main.js?v=5"></script>
+  <script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>
