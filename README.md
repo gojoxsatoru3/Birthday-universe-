@@ -39,7 +39,7 @@ js/
 
 Open `js/content.js`. Messages shown when visitors tap objects, the hidden message, the music file name and the build number are all there.
 
-**Every time you upload new files, change `?v=5` to the next number in `index.html`** (it appears in the import map, in the stylesheet line and in the script line). This forces browsers to fetch the new files instead of an old remembered copy. Also change `BUILD` in `js/content.js`.
+**Every time you upload new files, change `?v=6` to the next number in `index.html`** (it appears in the import map, in the stylesheet line and in the script line). This forces browsers to fetch the new files instead of an old remembered copy. Also change `BUILD` in `js/content.js`.
 
 ## Adding your own music
 
@@ -67,13 +67,15 @@ To switch a page on: create the file, then set `enabled: true` for it in `PAGES`
 
 Open the site with `?debug` at the end of the link and keep the small box visible.
 
-1. Loading screen says `page build v5-cinematic`; the debug box says `build: v5-cinematic`. If either shows an older name, the browser is using old files (see "Changing words" above).
+1. Loading screen says `page build v6-phase1`; the debug box says `build: v6-phase1`. If either shows an older name, the browser is using old files (see "Changing words" above).
 2. Debug box: `quality` shows low / medium / high. Try `?quality=high` and `?quality=low` and compare.
 3. Scroll slowly through all 9 chapters. The camera should pass close to the castle gate (chapter IV) and the waterfall (chapter V). Note any chapter where something looks black, missing or clipped.
-4. Gojo: chapter II he walks out from the arch, stops, waves. III flying. IV standing at the castle gate. V sitting on the rock beside the waterfall. IX standing on the pedestal.
-5. Tap Gojo: he waves and a card appears. Close it with X or Esc.
+4. Gojo: chapter II he walks out from the arch (real walk clip), stops and lifts his right arm a little. III and VI he floats beside you. IV he stands on the road at the castle gate. V he stands on the ledge beside the waterfall. IX he stands on the pedestal. Look closely at his NECK from several camera angles and tell me if it still looks broken.
+5. Tap Gojo: he lifts his arm and a card appears. Close it with X or Esc.
 6. Tap the big book (III), the chest (V), the armillary sphere (III), the portal (VIII), the moon. Tap the five rings in the crystal field (VI).
 7. Camera: drag sideways, pinch, use the camera panel buttons, press reset. Wait a few seconds: the view should drift back.
 8. Music: nothing plays until you tap the music button. Test volume, mute, pause.
 9. Settings: change quality (page reloads), reduced-motion device setting.
-10. If anything looks wrong add `?safe` and compare. Test a pose with `?pose=sit` (also wave, fly, walk, cheer).
+10. If anything looks wrong add `?safe` and compare. Test a movement with `?pose=walk` (also gesture, lean).
+11. Gojo's red and blue particles: Settings panel checkbox, the P key, or `?fx=0` / `?fx=1` on the link.
+12. Open `verify.html` on your site to check that the JavaScript files on GitHub are the ones I made.
