@@ -1,6 +1,6 @@
 /* =========================================================
    BIRTHDAY UNIVERSE — js/gojo.js   (REPLACES the v5 file, Phase 1)
-   Gojo, using only what his file and skeleton can do well.
+   Gojo emergency stability build: imported clips only; procedural skeletal posing disabled.
 
    FACTS FROM YOUR FILE (read, not guessed):
    - "Idle" is a completely still pose. Life is added here (breathing, head
@@ -12,22 +12,20 @@
      removed in Phase 1.
 
    WHAT HE DOES (by scroll position):
-     II   walks out from behind the stone arch (real WalK clip), stops, lifts
-          his right arm a little, and looks at you
-     III  floats beside you as your guide, leaning gently forward when moving
-     IV   stands on the road in front of the castle gate and greets you
-     V    stands on the rock ledge beside the waterfall, facing the water
-     VI   floats beside you again, then hovers near the castle's north side
-     VIII floats ahead toward the portal
-     IX   stands on the pedestal of the gift chamber (the "red" clip plays)
+     II   uses the imported WalK clip, then returns to the neutral Idle clip
+     III  stays in a neutral pose as a guide (no procedural flying/leaning)
+     IV   stands neutrally in front of the castle gate
+     V    stands neutrally on the rock ledge beside the waterfall
+     VI-VIII remains a neutral guide; no procedural body poses
+     IX   remains in the neutral Idle clip
 
    He is placed using the real camera position, so he is always in front of you.
-   Tap him and he lifts his arm and says hello.
+   Tap interaction remains, but does not rotate his skeleton.
 
    Switches (add to the end of the website link):
      ?fx=0 / ?fx=1   Gojo's red and blue particles off / on
                      (also in the Settings panel; the choice is remembered)
-     ?pose=walk|stand|gesture|lean   show one movement in front of you
+     ?pose=walk|stand   show one movement in front of you (other values are ignored)
      ?clip=WalK      play one of his clips by name
      ?flip           turn him 180 degrees if he faces away from you
    ========================================================= */
@@ -37,7 +35,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { journeyAt } from './camera.js';
 import { createEnergyPoints } from './effects.js';
 import { applyEnv } from './materials.js';
-import { createPoseRig } from './poses.js';
 import { clamp, lerp, smooth, TAU } from './geo.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -46,9 +43,8 @@ const CFG = {
   height: 5.6,
   faceOffset: params.has('flip') ? Math.PI : 0,
   urls: ['../Gojo.glb', '../assets/gojo/Gojo.glb', '../assets/gojo/untitled.glb', '../untitled.glb'],
-  clips: { idle: 'Idle', walk: 'WalK', finale: 'red' },
+  clips: { idle: 'Idle', walk: 'WalK' },
   walkSpeed: 3.2,
-  maxLean: 0.22, // radians (about 12 degrees): a gentle forward lean of the whole body
 };
 
 const ROUGHNESS = {
@@ -92,7 +88,7 @@ export function createGojo(o) {
   const forced = params.get('clip');
 
   const root = new THREE.Group();   // always visible, so the scene's LIGHT COUNT never changes
-  const tilt = new THREE.Group();   // leans the whole body (rigid, no mesh stretching) around the hips
+  const tilt = new THREE.Group();   // neutral parent; kept to preserve the existing hierarchy
   const holder = new THREE.Group();
   holder.visible = false;
   root.add(tilt);
@@ -207,7 +203,7 @@ export function createGojo(o) {
     const first = forced && actions[forced] ? forced : actions[CFG.clips.idle] ? CFG.clips.idle : clipNames[0];
     if (first) play(first, 0);
 
-    if (skel) rig = createPoseRig(model, skel.bones);
+    rig = null; // emergency stability mode: never apply procedural bone rotations
     loaded = true;
     setStatus('Gojo ready. Clips: ' + (clipNames.join(', ') || 'none') + '. Scale ' + scale.toFixed(3) + (rig ? '. Pose rig OK' : '. Pose rig NOT available (skeleton differs)'));
     return true;
@@ -239,7 +235,7 @@ export function createGojo(o) {
   let attending = 0, speed = 0, placed = false;
   let phase = 'wait', phaseT = 0;
   let gestureTimer = 0, lastMode = 'hidden', curMode = 'hidden';
-  const w = { gesture: 0, look: 0.7, lean: 0 };
+  const w = { look: 0.7 };
 
   const greet = () => { if (gestureTimer <= 0) gestureTimer = 3.2; };
 
@@ -308,18 +304,11 @@ export function createGojo(o) {
     speed += (inst - speed) * (1 - Math.exp(-dt * 6));
     prevPos.copy(root.position);
 
-    /* movement weights */
-    const floating = mode === 'guide' || mode === 'hover' || lab === 'lean';
-    const leanTarget = floating ? smooth(1.5, 9, speed) * CFG.maxLean : 0;
-    if (lab === 'gesture') gestureTimer = Math.max(gestureTimer, 1);
-    if (gestureTimer > 0) gestureTimer -= dt;
-    const t = 3.2 - gestureTimer;
-    const gestureTarget = lab === 'gesture' ? 1 : gestureTimer > 0 ? smooth(0, 0.5, t) * (1 - smooth(2.4, 3.2, t)) : 0;
-    const blend = (cur, tg, r) => cur + (tg - cur) * (1 - Math.exp(-dt * r));
-    w.gesture = blend(w.gesture, gestureTarget, 6);
-    w.look = blend(w.look, speed > 4 ? 0.6 : 0.9, 3);
-    w.lean = blend(w.lean, leanTarget, 4);
-    tilt.rotation.x = w.lean;
+    /* Stable emergency mode: no procedural body, arm, neck or head rotations.
+       The imported Idle and WalK clips are the only sources of skeletal motion. */
+    const floating = mode === 'guide' || mode === 'hover';
+    w.look = 0;
+    tilt.rotation.set(0, 0, 0);
 
     /* which way he faces: toward you; at the ledge, partly toward the waterfall */
     const faceCam = Math.atan2(camera.position.x - root.position.x, camera.position.z - root.position.z);
@@ -337,19 +326,12 @@ export function createGojo(o) {
     /* clips (only ones that exist) */
     let want = CFG.clips.idle;
     if (((mode === 'platform' && phase === 'walk') || lab === 'walk') && actions[CFG.clips.walk]) want = CFG.clips.walk;
-    else if (mode === 'finale' && p > 0.93 && actions[CFG.clips.finale]) want = CFG.clips.finale;
     if (forced && actions[forced]) want = forced;
     play(want, 0.35);
 
-    /* procedural layer, after the clip: breathing, head turn, small arm lift */
-    if (rig) {
-      attending = Math.max(0, attending - dt);
-      lookTarget.copy(attending > 0 ? attendPoint : camera.position);
-      rig.apply({
-        time, breath: currentName === CFG.clips.walk ? 0.4 : 1, gesture: currentName === CFG.clips.walk ? 0 : w.gesture,
-        look: { target: lookTarget, weight: w.look },
-      });
-    }
+    /* Procedural bone posing is intentionally disabled in the deadline-safe build.
+       This prevents additive rotations from accumulating on the imported skeleton. */
+    attending = 0;
 
     const burstCycle = time % 9;
     if (fxOn && burstCycle < 1.6) { burst.uniforms.uBurst.value = burstCycle / 1.6; burst.uniforms.uAlpha.value = 1; }
@@ -366,7 +348,7 @@ export function createGojo(o) {
     },
     get particlesOn() { return fxOn; },
     get status() {
-      return status + (currentName ? ' | clip: ' + currentName : '') + ' | mode: ' + (lab ? 'lab:' + lab : curMode) +
+      return status + (currentName ? ' | clip: ' + currentName : '') + ' | skeletal posing: OFF | mode: ' + curMode +
         ' | particles ' + (fxOn ? 'on' : 'off');
     },
     get clipNames() { return clipNames; },
