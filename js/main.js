@@ -166,7 +166,7 @@ async function start() {
   setLoader(88, 'Preparing the journey…');
   await wait();
   const rig = createCameraRig(camera, quality, controls);
-  try { initUI({ audio, controls, quality }); } catch (err) { console.warn('Interface buttons could not start:', err); }
+  try { initUI({ audio, controls, quality, universe }); } catch (err) { console.warn('Interface buttons could not start:', err); }
 
   /* 4. Cinematic post-processing (skipped on weak devices) */
   let post = null;

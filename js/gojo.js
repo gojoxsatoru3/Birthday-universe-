@@ -1,33 +1,35 @@
 /* =========================================================
-   BIRTHDAY UNIVERSE — js/gojo.js   (REPLACES the old file)
-   Gojo, as a character that reacts to where the visitor is.
+   BIRTHDAY UNIVERSE — js/gojo.js   (REPLACES the v5 file, Phase 1)
+   Gojo, using only what his file and skeleton can do well.
 
    FACTS FROM YOUR FILE (read, not guessed):
-   - "Idle" is a completely still pose (no movement at all). That is why he
-     looked like a toy. Life is added here: breathing, small sway, head drift,
-     and looking at the visitor.
-   - "WalK" is a real walk cycle (legs swing about 50 degrees, arms up to 128).
-   - "FaST" and "ATTaCk" move only the upper body; "red" and "RT" are a
-     one-arm technique pose. None of them is a run, a wave, a sit or a flight.
-   - 7 materials all had roughness 0 (mirror-like); corrected below.
-   - No hair or cloth bones, no face morph targets: hair cannot swing and
-     there is no blink. Eyes are painted into the textures.
+   - "Idle" is a completely still pose. Life is added here (breathing, head
+     turns, a tiny arm lift) in poses.js, using only measured-safe rotations.
+   - "WalK" is a real walk cycle. It is used when he walks out in chapter II.
+   - "red" is a real one-arm technique pose. It is used for the finale.
+   - There is no wave, sit, run, flight or dance clip, and the skeleton cannot
+     be bent into those poses without tearing the mesh (measured). They were
+     removed in Phase 1.
 
    WHAT HE DOES (by scroll position):
-     II   walks out from behind the stone arch (real WalK clip), stops,
-          waves (arm bones, see poses.js), then looks at you
-     III  flies beside you as your guide (leaning forward, arms swept back)
-     IV   lands on the road in front of the castle gate and greets you
-     V    SITS on a rock seat beside the waterfall (the seat is resized to fit)
-     VI   flies again, then hovers upright near the castle's north side
-     VIII flies ahead into the portal
-     IX   stands on the pedestal of the gift chamber and cheers
+     II   walks out from behind the stone arch (real WalK clip), stops, lifts
+          his right arm a little, and looks at you
+     III  floats beside you as your guide, leaning gently forward when moving
+     IV   stands on the road in front of the castle gate and greets you
+     V    stands on the rock ledge beside the waterfall, facing the water
+     VI   floats beside you again, then hovers near the castle's north side
+     VIII floats ahead toward the portal
+     IX   stands on the pedestal of the gift chamber (the "red" clip plays)
 
-   He is placed using the real camera position, so he is always in front of
-   you, never behind the camera. Tap him to make him wave.
+   He is placed using the real camera position, so he is always in front of you.
+   Tap him and he lifts his arm and says hello.
 
-   Pose test: add  ?pose=wave  (or sit, fly, walk, cheer, stand) to the link
-   to see one pose in front of you at any chapter. Add  ?flip  if he faces away.
+   Switches (add to the end of the website link):
+     ?fx=0 / ?fx=1   Gojo's red and blue particles off / on
+                     (also in the Settings panel; the choice is remembered)
+     ?pose=walk|stand|gesture|lean   show one movement in front of you
+     ?clip=WalK      play one of his clips by name
+     ?flip           turn him 180 degrees if he faces away from you
    ========================================================= */
 
 import * as THREE from 'three';
@@ -46,7 +48,7 @@ const CFG = {
   urls: ['../Gojo.glb', '../assets/gojo/Gojo.glb', '../assets/gojo/untitled.glb', '../untitled.glb'],
   clips: { idle: 'Idle', walk: 'WalK', finale: 'red' },
   walkSpeed: 3.2,
-  soleOffset: 0.43, // from the file: the ankle bone is 0.43 units above the sole
+  maxLean: 0.22, // radians (about 12 degrees): a gentle forward lean of the whole body
 };
 
 const ROUGHNESS = {
@@ -60,7 +62,7 @@ const SEGMENTS = [
   [0.085, 0.18, 'platform'],
   [0.18, 0.33, 'guide'],
   [0.33, 0.445, 'gate'],
-  [0.445, 0.56, 'seat'],
+  [0.445, 0.56, 'ledge'],
   [0.56, 0.74, 'guide'],
   [0.74, 0.82, 'hover'],
   [0.82, 0.915, 'guide'],
@@ -71,8 +73,17 @@ const modeAt = (p) => { for (const s of SEGMENTS) if (p >= s[0] && p < s[1]) ret
 const easeOutBack = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 const angDiff = (a, b) => ((a - b + Math.PI) % TAU + TAU) % TAU - Math.PI;
 
-/* o = { camera, quality, glowTexture, envMap, anchors, onStatus, onSeatHeight }
-   anchors = { platform, gate, seat:{pos, floorY, faceTo}, chamber }  (world positions) */
+/* the saved choice for the particles: ?fx=0|1 wins, then the saved setting, then "on" */
+function readParticlePreference() {
+  const q = params.get('fx');
+  if (q === '0') return false;
+  if (q === '1') return true;
+  try { if (localStorage.getItem('bu_fx') === '0') return false; } catch (e) { /* storage may be blocked */ }
+  return true;
+}
+
+/* o = { camera, quality, glowTexture, envMap, anchors, onStatus }
+   anchors = { platform, gate, ledge:{pos, faceTo}, chamber }  (world positions) */
 export function createGojo(o) {
   const { camera, quality } = o;
   const A = o.anchors;
@@ -80,10 +91,10 @@ export function createGojo(o) {
   const lab = params.get('pose');
   const forced = params.get('clip');
 
-  const root = new THREE.Group();
-  root.visible = false;
-  const tilt = new THREE.Group();   // leans the body forward when flying, around the hips
+  const root = new THREE.Group();   // always visible, so the scene's LIGHT COUNT never changes
+  const tilt = new THREE.Group();   // leans the whole body (rigid, no mesh stretching) around the hips
   const holder = new THREE.Group();
+  holder.visible = false;
   root.add(tilt);
   tilt.add(holder);
 
@@ -91,10 +102,10 @@ export function createGojo(o) {
   const actions = {};
   let clipNames = [], currentName = '', current = null;
   let status = 'Gojo: not loaded yet';
-  let sitSoleY = 3, scaleUsed = 1;
   const setStatus = (s) => { status = s; if (o.onStatus) o.onStatus(s); };
 
-  /* ---------- subtle energy: sparks, trails and an occasional burst (no bubble, no halo) ---------- */
+  /* ---------- subtle energy: sparks, trails and an occasional burst ---------- */
+  let fxOn = readParticlePreference();
   const sparks = createEnergyPoints({
     count: Math.floor(120 * density) + 20, radius: 2.4, height: 6.2, speed: 0.8, rise: 0.15,
     size: 0.75, red: 0.4, seed: 101, burstRadius: 1, alpha: 0.8,
@@ -109,17 +120,23 @@ export function createGojo(o) {
   });
   burst.points.position.y = 3;
   root.add(sparks.points, trails.points, burst.points);
+  const fxObjects = [sparks.points, trails.points, burst.points];
+  const showFx = (v) => fxObjects.forEach((f) => { f.visible = v; });
+  showFx(false);
 
-  /* film-style light: key on the face, blue and red rims behind him */
-  const key = new THREE.SpotLight(0xfff1e0, 120, 30, 0.62, 0.9, 2);
+  /* film-style light: key on the face, blue and red rims behind him.
+     These three lights are ALWAYS in the scene; only their strength changes,
+     because adding or removing a light makes the browser recompile every shader. */
+  const KEY_I = 120, BLUE_I = 55, RED_I = 44;
+  const key = new THREE.SpotLight(0xfff1e0, 0, 30, 0.62, 0.9, 2);
   key.position.set(-3.4, 7.8, 7.4);
   const keyTarget = new THREE.Object3D();
   keyTarget.position.set(0, 4.6, 0);
   root.add(keyTarget);
   key.target = keyTarget;
-  const rimBlue = new THREE.PointLight(0x4cc9ff, 55, 24, 2);
+  const rimBlue = new THREE.PointLight(0x4cc9ff, 0, 24, 2);
   rimBlue.position.set(-3.4, 4.8, -3.4);
-  const rimRed = new THREE.PointLight(0xff2e4d, 44, 24, 2);
+  const rimRed = new THREE.PointLight(0xff2e4d, 0, 24, 2);
   rimRed.position.set(3.4, 4.2, -3.4);
   root.add(key, rimBlue, rimRed);
 
@@ -165,8 +182,8 @@ export function createGojo(o) {
     try { box.setFromObject(model, true); } catch (e) { box.setFromObject(model); }
     let height = box.max.y - box.min.y;
     if (!isFinite(height) || height < 0.001) { box.setFromObject(model); height = box.max.y - box.min.y; }
-    scaleUsed = isFinite(height) && height > 0.001 ? CFG.height / height : 0.6;
-    model.scale.setScalar(scaleUsed);
+    const scale = isFinite(height) && height > 0.001 ? CFG.height / height : 0.6;
+    model.scale.setScalar(scale);
     model.updateMatrixWorld(true);
     try { box.setFromObject(model, true); } catch (e) { box.setFromObject(model); }
     model.position.y -= box.min.y;
@@ -190,18 +207,9 @@ export function createGojo(o) {
     const first = forced && actions[forced] ? forced : actions[CFG.clips.idle] ? CFG.clips.idle : clipNames[0];
     if (first) play(first, 0);
 
-    /* pose rig (only if the skeleton is exactly the verified one) */
     if (skel) rig = createPoseRig(model, skel.bones);
-    if (rig) {
-      mixer.update(0);
-      rig.apply({ time: 0, breath: 0, sit: 1 });
-      const m = rig.measure();
-      sitSoleY = m.footY - CFG.soleOffset * scaleUsed;
-      const seatHeight = m.hipsY - sitSoleY - 0.05;
-      if (o.onSeatHeight) o.onSeatHeight(seatHeight);
-    }
     loaded = true;
-    setStatus('Gojo ready. Clips: ' + (clipNames.join(', ') || 'none') + '. Scale ' + scaleUsed.toFixed(3) + (rig ? '. Pose rig OK' : '. Pose rig NOT available (skeleton differs)'));
+    setStatus('Gojo ready. Clips: ' + (clipNames.join(', ') || 'none') + '. Scale ' + scale.toFixed(3) + (rig ? '. Pose rig OK' : '. Pose rig NOT available (skeleton differs)'));
     return true;
   }
 
@@ -230,21 +238,25 @@ export function createGojo(o) {
   const lookTarget = new THREE.Vector3(), attendPoint = new THREE.Vector3();
   let attending = 0, speed = 0, placed = false;
   let phase = 'wait', phaseT = 0;
-  let waveTimer = 0, lastMode = 'hidden', curMode = 'hidden';
-  const w = { sit: 0, fly: 0, cheer: 0, wave: 0, look: 0.7 };
-  let pitch = 0;
+  let gestureTimer = 0, lastMode = 'hidden', curMode = 'hidden';
+  const w = { gesture: 0, look: 0.7, lean: 0 };
 
-  const greet = () => { if (waveTimer <= 0) waveTimer = 3.2; };
+  const greet = () => { if (gestureTimer <= 0) gestureTimer = 3.2; };
 
   const update = (time, dt, p) => {
     if (!loaded) return;
-    mixer.update(dt);
     const mode = lab ? 'lab' : modeAt(p);
     curMode = mode;
     const vis = lab ? 1 : smooth(0.07, 0.115, p);
-    root.visible = vis > 0.001;
+    const shown = vis > 0.001;
+    holder.visible = shown;
+    showFx(shown && fxOn);
+    key.intensity = KEY_I * vis;
+    rimBlue.intensity = BLUE_I * vis;
+    rimRed.intensity = RED_I * vis;
     root.scale.setScalar(Math.max(easeOutBack(vis), 0.0001));
-    if (!root.visible) { placed = false; phase = 'wait'; phaseT = 0; lastMode = 'hidden'; return; }
+    if (!shown) { placed = false; phase = 'wait'; phaseT = 0; lastMode = 'hidden'; return; }
+    mixer.update(dt);
 
     /* camera directions: he is placed relative to the REAL camera, so he is always in front of it */
     camera.updateMatrixWorld();
@@ -265,7 +277,6 @@ export function createGojo(o) {
 
     /* where he wants to be */
     let rate = 7;
-    let sitTarget = 0, flyTarget = 0, cheerTarget = 0, grounded = false;
     if (mode === 'platform') {
       phaseT += dt;
       if (phase === 'wait') { phase = 'walk'; phaseT = 0; }
@@ -277,24 +288,18 @@ export function createGojo(o) {
       } else walkPos.copy(platformSpot);
       target.copy(walkPos);
       rate = 30;
-      grounded = true;
     } else if (mode === 'gate') {
-      target.copy(A.gate); rate = 3.2; grounded = true;
-    } else if (mode === 'seat') {
-      target.set(A.seat.pos.x, A.seat.floorY - sitSoleY * w.sit, A.seat.pos.z); rate = 3.2;
-      const dd = Math.hypot(root.position.x - A.seat.pos.x, root.position.z - A.seat.pos.z);
-      sitTarget = 1 - smooth(0.6, 3.5, dd);
-      grounded = true;
+      target.copy(A.gate); rate = 3.2;
+    } else if (mode === 'ledge') {
+      target.copy(A.ledge.pos); rate = 3.2;
     } else if (mode === 'finale') {
-      target.copy(A.chamber); rate = 3.2; grounded = true;
-      cheerTarget = p > 0.965 ? 1 : 0;
+      target.copy(A.chamber); rate = 3.2;
     } else { // guide, hover, lab
       const portal = lab ? 0 : smooth(0.82, 0.915, p);
       target.copy(comp).multiplyScalar(1 - portal).addScaledVector(A.chamber, portal);
       target.y += Math.sin(time * 1.3) * 0.35;
       rate = mode === 'hover' ? 6 : 7;
     }
-    if (lab === 'sit') { sitTarget = 1; target.y -= sitSoleY; }
 
     if (!placed) { root.position.copy(target); prevPos.copy(target); placed = true; }
     const k = 1 - Math.exp(-dt * rate);
@@ -303,68 +308,66 @@ export function createGojo(o) {
     speed += (inst - speed) * (1 - Math.exp(-dt * 6));
     prevPos.copy(root.position);
 
-    /* pose weights */
-    if (mode === 'guide') flyTarget = Math.max(0.4, smooth(0.8, 6, speed));
-    else if (mode === 'hover') flyTarget = 0.12;
-    else if (!lab) flyTarget = smooth(2.0, 7, speed) * (grounded ? 1 : 0.8);
-    if (lab === 'fly') flyTarget = 1;
-    if (lab === 'cheer') cheerTarget = 1;
-    if (lab === 'wave') waveTimer = Math.max(waveTimer, 1);
-    if (waveTimer > 0) waveTimer -= dt;
-    const t = 3.2 - waveTimer;
-    const waveTarget = lab === 'wave' ? 1 : waveTimer > 0 ? smooth(0, 0.4, t) * (1 - smooth(2.6, 3.2, t)) : 0;
+    /* movement weights */
+    const floating = mode === 'guide' || mode === 'hover' || lab === 'lean';
+    const leanTarget = floating ? smooth(1.5, 9, speed) * CFG.maxLean : 0;
+    if (lab === 'gesture') gestureTimer = Math.max(gestureTimer, 1);
+    if (gestureTimer > 0) gestureTimer -= dt;
+    const t = 3.2 - gestureTimer;
+    const gestureTarget = lab === 'gesture' ? 1 : gestureTimer > 0 ? smooth(0, 0.5, t) * (1 - smooth(2.4, 3.2, t)) : 0;
     const blend = (cur, tg, r) => cur + (tg - cur) * (1 - Math.exp(-dt * r));
-    w.sit = blend(w.sit, sitTarget, 2.2);
-    w.fly = blend(w.fly, flyTarget, 4);
-    w.cheer = blend(w.cheer, cheerTarget, 3);
-    w.wave = blend(w.wave, waveTarget, 9);
-    w.look = blend(w.look, speed > 4 ? 0.55 : 0.85, 3);
-    pitch = blend(pitch, w.fly * 0.85, 4);
-    tilt.rotation.x = pitch;
-    root.rotation.z = Math.sin(time * 0.9) * 0.03 * w.fly;
+    w.gesture = blend(w.gesture, gestureTarget, 6);
+    w.look = blend(w.look, speed > 4 ? 0.6 : 0.9, 3);
+    w.lean = blend(w.lean, leanTarget, 4);
+    tilt.rotation.x = w.lean;
 
-    /* which way he faces: toward you when standing, a three-quarter profile when flying */
+    /* which way he faces: toward you; at the ledge, partly toward the waterfall */
     const faceCam = Math.atan2(camera.position.x - root.position.x, camera.position.z - root.position.z);
-    const heading = Math.atan2(fwd.x, fwd.z);
-    const profile = heading + (sample.side >= 0 ? -1 : 1) * 1.1;
-    let yaw = faceCam + angDiff(profile, faceCam) * clamp(w.fly * 1.15, 0, 1);
-    if (mode === 'seat' && A.seat.faceTo) {
-      const yawFalls = Math.atan2(A.seat.faceTo.x - root.position.x, A.seat.faceTo.z - root.position.z);
-      yaw = faceCam + angDiff(yawFalls, faceCam) * 0.65 * w.sit;
+    let yaw = faceCam;
+    if (mode === 'ledge' && A.ledge.faceTo) {
+      const yawFalls = Math.atan2(A.ledge.faceTo.x - root.position.x, A.ledge.faceTo.z - root.position.z);
+      yaw = faceCam + angDiff(yawFalls, faceCam) * 0.65;
+    } else if (floating) {
+      yaw = faceCam - sample.side * 0.4 * wide;
     }
     yaw += CFG.faceOffset;
     root.rotation.y += angDiff(yaw, root.rotation.y) * (1 - Math.exp(-dt * 6));
+    root.rotation.z = 0;
 
     /* clips (only ones that exist) */
     let want = CFG.clips.idle;
-    if ((mode === 'platform' && phase === 'walk' && actions[CFG.clips.walk]) || (lab === 'walk' && actions[CFG.clips.walk])) want = CFG.clips.walk;
-    else if (mode === 'finale' && p > 0.93 && p <= 0.965 && actions[CFG.clips.finale]) want = CFG.clips.finale;
+    if (((mode === 'platform' && phase === 'walk') || lab === 'walk') && actions[CFG.clips.walk]) want = CFG.clips.walk;
+    else if (mode === 'finale' && p > 0.93 && actions[CFG.clips.finale]) want = CFG.clips.finale;
     if (forced && actions[forced]) want = forced;
     play(want, 0.35);
 
-    /* procedural layer: breathing, poses and gaze, after the clip */
+    /* procedural layer, after the clip: breathing, head turn, small arm lift */
     if (rig) {
       attending = Math.max(0, attending - dt);
       lookTarget.copy(attending > 0 ? attendPoint : camera.position);
       rig.apply({
-        time, breath: 1, sit: w.sit, fly: w.fly, cheer: w.cheer, wave: w.wave,
+        time, breath: currentName === CFG.clips.walk ? 0.4 : 1, gesture: currentName === CFG.clips.walk ? 0 : w.gesture,
         look: { target: lookTarget, weight: w.look },
       });
     }
 
     const burstCycle = time % 9;
-    if (burstCycle < 1.6) { burst.uniforms.uBurst.value = burstCycle / 1.6; burst.uniforms.uAlpha.value = 1; }
+    if (fxOn && burstCycle < 1.6) { burst.uniforms.uBurst.value = burstCycle / 1.6; burst.uniforms.uAlpha.value = 1; }
     else burst.uniforms.uAlpha.value = 0;
   };
 
   return {
     root, update, load, greet,
-    /* look toward something (used when the visitor taps an object) */
     attend(point, seconds = 3) { attendPoint.copy(point); attending = seconds; },
     focusPoint(out) { return out.copy(root.position).add(new THREE.Vector3(0, CFG.height * 0.5, 0)); },
+    setParticles(on) {
+      fxOn = !!on;
+      try { localStorage.setItem('bu_fx', fxOn ? '1' : '0'); } catch (e) { /* storage may be blocked */ }
+    },
+    get particlesOn() { return fxOn; },
     get status() {
       return status + (currentName ? ' | clip: ' + currentName : '') + ' | mode: ' + (lab ? 'lab:' + lab : curMode) +
-        ' | fly ' + w.fly.toFixed(2) + ' sit ' + w.sit.toFixed(2);
+        ' | particles ' + (fxOn ? 'on' : 'off');
     },
     get clipNames() { return clipNames; },
     get proxyRadius() { return CFG.height * 0.45; },

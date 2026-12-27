@@ -9,7 +9,7 @@
 
 import { PAGES, BUILD } from './content.js';
 
-export function initUI({ audio, controls, quality }) {
+export function initUI({ audio, controls, quality, universe }) {
   const $ = (id) => document.getElementById(id);
   const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
 
@@ -73,6 +73,20 @@ export function initUI({ audio, controls, quality }) {
       window.location.reload();
     });
   }
+  /* Gojo's red and blue particles: on / off (remembered). Press P as a shortcut. */
+  const fx = $('set-fx');
+  const setFx = (on) => {
+    if (!universe || !universe.setGojoParticles) return;
+    universe.setGojoParticles(on);
+    if (fx) fx.checked = on;
+  };
+  if (fx && universe) {
+    fx.checked = !!universe.gojoParticlesOn;
+    fx.addEventListener('change', () => setFx(fx.checked));
+  }
+  window.addEventListener('keydown', (e) => {
+    if ((e.key === 'p' || e.key === 'P') && !/input|select|textarea/i.test(e.target.tagName) && universe) setFx(!universe.gojoParticlesOn);
+  });
   const ar = $('set-return');
   if (ar) ar.addEventListener('change', () => controls.setAutoReturn(ar.checked));
   const info = $('set-info');

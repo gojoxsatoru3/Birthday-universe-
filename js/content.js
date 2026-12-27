@@ -8,7 +8,7 @@
    It is shown on the loading screen and in the ?debug box, so you can
    instantly tell whether your phone is running the NEW files or an old
    copy remembered by the browser. */
-export const BUILD = 'v5-cinematic';
+export const BUILD = 'v6-phase1';
 
 /* ---------- Music ---------- */
 export const MUSIC = {

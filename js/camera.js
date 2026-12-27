@@ -57,10 +57,10 @@ const KEYS = [
   { p: 0.2500, stop: true,  pos: [-12, 9, -295],    look: [-2, 6, -350],    side:  1, roll: -6, free: 0.8 },
   { p: 0.3125,              pos: [6, 22, -395],     look: [-24, 35, -570],  side:  0, roll:  5, free: 1.0 },
   // IV  Structures in the Sky: up close in front of the gate, then around the castle
-  { p: 0.3750, stop: true,  pos: [45, 36, -527],    look: [-4, 22, -556],   side: -1, roll:  0, free: 0.5 },
+  { p: 0.3750, stop: true,  pos: [31, 17, -537],    look: [6, 14, -549],    side: -1, roll:  0, free: 0.5 },
   { p: 0.4375,              pos: [57, 28, -611],    look: [38, -20, -596],  side:  0, roll: -6, free: 0.6 },
   // V   Memories: beside the waterfall, facing Gojo's rock seat
-  { p: 0.5000, stop: true,  pos: [76, -38, -612],   look: [46, -40, -591],  side:  1, roll: -4, free: 0.6 },
+  { p: 0.5000, stop: true,  pos: [55, -40, -603],   look: [40, -42, -590],  side:  1, roll: -4, free: 0.6 },
   { p: 0.5625,              pos: [90, -50, -668],   look: [110, -20, -760], side:  0, roll:  6, free: 1.0 },
   // VI  Play
   { p: 0.6250, stop: true,  pos: [104, 2, -756],    look: [124, 14, -835],  side: -1, roll:  3, free: 0.9 },
@@ -70,9 +70,9 @@ const KEYS = [
   { p: 0.8125,              pos: [-106, 54, -646],  look: [-150, 88, -700], side:  0, roll:  5, free: 0.8 },
   // VIII The Gift Chamber: through the portal ring
   { p: 0.8750, stop: true,  pos: [-118, 80, -692],  look: [-150, 88, -702], side: -1, roll:  0, free: 0.6 },
-  { p: 0.9375,              pos: [-188, 90, -702],  look: [-250, 96, -700], side:  0, roll:  0, free: 0.7 },
+  { p: 0.9375,              pos: [-190, 90, -698],  look: [-250, 96, -700], side:  0, roll:  0, free: 0.7 },
   // IX  The Grand Finale
-  { p: 1.0000, stop: true,  pos: [-214, 122, -664], look: [-262, 96, -700], side:  0, roll: -5, free: 0.7 },
+  { p: 1.0000, stop: true,  pos: [-250, 107, -690], look: [-262, 93, -700], side:  0, roll: -5, free: 0.7 },
 ];
 
 const D2R = Math.PI / 180;
@@ -129,8 +129,12 @@ const VOLUMES = [
   { kind: 'cone', x: L.gojo[0], z: L.gojo[2], r: 16 * 1.16 + 5, top: L.gojo[1] - 0.5, depth: 22 },    // Gojo's platform
   { kind: 'cyl', x: L.ledge[0], z: L.ledge[2], r: 11, y0: L.ledge[1] - 20, y1: L.ledge[1] + 1 },  // rock ledge
   { kind: 'cone', x: L.chamber[0], z: L.chamber[2], r: 38 * 1.16 + 6, top: 80, depth: 38 },       // chamber island body
-  { kind: 'cyl', x: L.chamber[0], z: L.chamber[2], r: 40, y0: 79, y1: 104 },                      // chamber temple
 ];
+/* the chamber temple: ten columns in a ring (radius 30). The camera may fly between them. */
+for (let i = 0; i < 10; i++) {
+  const a = (i / 10) * Math.PI * 2;
+  VOLUMES.push({ kind: 'cyl', x: L.chamber[0] + Math.cos(a) * 30, z: L.chamber[2] + Math.sin(a) * 30, r: 3.2, y0: 79, y1: 104 });
+}
 
 function pushOutside(p) {
   for (const v of VOLUMES) {

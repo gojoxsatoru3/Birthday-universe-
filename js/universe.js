@@ -3,14 +3,14 @@
    Builds ONE connected world and runs it every frame:
    space (warped nebula, galaxies, planets), a sea of clouds and mist,
    floating islands with ruins, the big island with the dark Gothic citadel
-   and waterfalls, a rock ledge with a seat beside the waterfall, real
+   and waterfalls, a rock ledge with a resting rock beside the waterfall, real
    branching trees, mineral crystals, floating books / clocks / gifts,
    the portal, the gift chamber, Gojo, and subtle red-and-blue magic.
 
    New in this version:
    - the vegetation is one shared forest (flora.js), crystals are mineral
      formations (crystals.js), islands are placed from world positions
-   - Gojo gets anchors (platform, castle gate, rock seat, pedestal)
+   - Gojo gets anchors (platform, castle gate, rock ledge, pedestal)
    - special objects can be tapped (interact.js)
    - visitor camera controls and music are passed in from main.js
    If one part fails to build, the rest still appears (?debug shows which).
@@ -315,12 +315,12 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep,
     cloudsAround(gojoPos.x, gojoPos.y - 12, gojoPos.z, 14, 10);
   });
 
-  /* ---------- the memory ledge: a small rock shelf beside the waterfall, with Gojo's seat and a chest ---------- */
-  await step(70, 'Carving a seat beside the waterfall…');
+  /* ---------- the memory ledge: a small rock shelf beside the waterfall. Gojo stands on it, beside a resting rock and a chest ---------- */
+  await step(70, 'Carving a ledge beside the waterfall…');
   const ledgePos = V(LANDMARKS.ledge);
-  const seatPos = new THREE.Vector3(ledgePos.x - 3.4, ledgePos.y, ledgePos.z + 0.6);
-  const seatFaceTo = new THREE.Vector3(LANDMARKS.waterfall[0] + 3, ledgePos.y, LANDMARKS.waterfall[2] - 2);
-  let seatMesh = null, chest = null;
+  const ledgeStand = new THREE.Vector3(ledgePos.x - 4.4, ledgePos.y, ledgePos.z + 0.8);
+  const ledgeFaceTo = new THREE.Vector3(LANDMARKS.waterfall[0] + 3, ledgePos.y, LANDMARKS.waterfall[2] - 2);
+  let chest = null;
   await safe('memory ledge', async () => {
     const lg = createIsland({
       radius: 7.5, depth: 11, seed: 71, amp: 0.4, flatR: 5, segs: 40, ringsTop: 8, ringsBody: 12, bands: 3,
@@ -333,10 +333,10 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep,
       paint(xf(cyl(2.3, 2.7, 1.0, 9, 4), { y: 0.5 }), 0x8a8f9c, 0.3, r),
       paint(xf(cyl(2.0, 2.3, 0.8, 9, 4), { y: 1.4, ry: 0.4 }), 0x9aa0ad, 0.3, r),
     ]);
-    seatMesh = new THREE.Mesh(seatGeo, mats.stone);
-    seatMesh.position.set(seatPos.x, seatPos.y, seatPos.z);
-    seatMesh.castShadow = true; seatMesh.receiveShadow = true;
-    scene.add(seatMesh);
+    const restingRock = new THREE.Mesh(seatGeo, mats.stone);
+    restingRock.position.set(ledgePos.x - 0.6, ledgePos.y, ledgePos.z + 2.8);
+    restingRock.castShadow = true; restingRock.receiveShadow = true;
+    scene.add(restingRock);
     chest = createChest(envMap);
     chest.group.position.set(ledgePos.x + 2.6, ledgePos.y + 0.05, ledgePos.z - 2.2);
     chest.group.rotation.y = Math.atan2(76 - ledgePos.x, -612 - ledgePos.z) - 0.2;
@@ -451,7 +451,9 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep,
     for (let i = 0; i < Math.round(24 * d) + 6; i++) {
       const a = (i / (Math.round(24 * d) + 6)) * TAU + r() * 0.3;
       const rad = 14 + r() * 14;
-      items.push({ type: 'gift', x: chamberTarget.x + Math.cos(a) * rad, y: chamberTarget.y - 8 + r() * 22, z: chamberTarget.z + Math.sin(a) * rad, s: 1.2 + r() * 1.0 });
+      const gx = chamberTarget.x + Math.cos(a) * rad, gy = chamberTarget.y - 8 + r() * 22, gz = chamberTarget.z + Math.sin(a) * rad;
+      if (pathDistance(samples, gx, gy, gz) < 8) continue; // never place a gift on the camera's route
+      items.push({ type: 'gift', x: gx, y: gy, z: gz, s: 1.2 + r() * 1.0 });
     }
     const objs = createFloatingObjects(items, { envMap, clockTexture: clockTex });
     scene.add(objs.group);
@@ -551,11 +553,10 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep,
     anchors: {
       platform: platformPos,
       gate: roadFront,
-      seat: { pos: seatPos, floorY: ledgePos.y, faceTo: seatFaceTo },
+      ledge: { pos: ledgeStand, faceTo: ledgeFaceTo },
       chamber: chamberSpot,
     },
     onStatus: (s) => { state.status = s; },
-    onSeatHeight: (h) => { if (seatMesh) seatMesh.scale.y = Math.max(0.5, h / 1.8); },
   });
   scene.add(gojo.root);
   addUpdater('gojo', (t, dt, p) => gojo.update(t, dt, p));
@@ -717,7 +718,7 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep,
       let size;
       if (p < 0.2) { focus.copy(platformPos); size = 28; }
       else if (p > 0.86) { focus.copy(chamberSpot); size = 52; }
-      else if (p > 0.445 && p < 0.56) { focus.copy(seatPos); size = 34; }
+      else if (p > 0.445 && p < 0.56) { focus.copy(ledgeStand); size = 34; }
       else { journeyAt(p, tmp); focus.copy(tmp.look); size = 100; }
       const snap = size / 200;
       focus.set(Math.round(focus.x / snap) * snap, Math.round(focus.y / snap) * snap, Math.round(focus.z / snap) * snap);
@@ -762,6 +763,8 @@ export async function createUniverse({ scene, camera, renderer, quality, onStep,
       if (loadLevel === 2) { sprays.forEach((s) => { s.visible = false; }); }
     },
     focusPoint(out) { return gojo.focusPoint(out); },
+    setGojoParticles(on) { gojo.setParticles(on); },
+    get gojoParticlesOn() { return gojo.particlesOn; },
     get status() {
       return state.status + ' | ' + gojo.status.split(' | ').slice(1).join(' | ') +
         (failed.length ? '\nfailed parts: ' + failed.join(', ') : '') + (FLAGS.safe ? '\nSAFE MODE' : '');
