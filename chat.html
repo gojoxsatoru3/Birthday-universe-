@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080b1d">
+  <title>Afterglow — Birthday Universe</title>
+  <link rel="stylesheet" href="chat/chat.css">
+</head>
+<body class="page-chat">
+  <header class="topbar"><a class="wordmark" href="index.html">BIRTHDAY <span>UNIVERSE</span></a><a class="back" href="index.html">← Return to Universe</a></header>
+  <main class="chat-shell">
+    <section class="chat-intro">
+      <p class="eyebrow">A QUIET CORNER OF THE UNIVERSE</p>
+      <h1>Afterglow<span>.</span></h1>
+      <p class="intro-copy">A little room for thoughts, stories and unexpected questions.</p>
+      <div class="status"><i></i> THE ORBITAL COMPANION <small>DEMO MODE</small></div>
+    </section>
+    <section class="chat-panel" aria-label="Chat conversation">
+      <div class="chat-heading"><div class="orbital-mark">✦</div><div><b>Orbit</b><small>Here for a little conversation</small></div><span class="online-dot"></span></div>
+      <div class="messages" id="messages" aria-live="polite">
+        <article class="message bot"><small>ORBIT · JUST NOW</small><p>Welcome to this little corner. Ask me something, tell me a story, or choose a prompt to get started.</p></article>
+      </div>
+      <div class="suggestions">
+        <button type="button" data-prompt="Tell me a fun space fact.">A space fact</button>
+        <button type="button" data-prompt="Give me a tiny creative challenge.">A creative challenge</button>
+        <button type="button" data-prompt="Tell me a short, uplifting thought.">A little inspiration</button>
+      </div>
+      <form id="chatForm" class="composer"><label class="sr-only" for="chatInput">Write a message</label><input id="chatInput" maxlength="500" autocomplete="off" placeholder="Write something..." required><button aria-label="Send message">SEND ↗</button></form>
+      <p class="demo-note">This is an offline demo companion. Connect a secure server-side AI service to enable real AI replies.</p>
+    </section>
+  </main>
+  <script src="chat/chat.js"></script>
+</body></html>
